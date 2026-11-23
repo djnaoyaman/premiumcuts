@@ -19,3 +19,11 @@ Google's account-controlled enhanced measurement is separate. This code does not
 Offline checks: `python scripts/verify_analytics.py` checks every generated page; `node scripts/verify_analytics.cjs` verifies state deduplication, intent separation, query-free custom payloads, SPA listener guarding, privacy/history ordering and real player callbacks via the existing mock harness. They do not assert browser network delivery or Premium membership/ad behavior.
 
 Official references: https://developers.google.com/analytics/devguides/collection/ga4/reference/config and https://support.google.com/analytics/answer/9216061?hl=en . Enhanced site-search can send search_term from q if enabled in the property; this uninspected account setting is not claimed disabled.
+
+## 2026-11-23 追加
+
+`share` を追加。既設の再生・フィルタ計測を重複追加しません。共有UIのnative共有/clipboard Promiseが成功し、ページ切替や離脱で操作が失効していない時だけ送ります。methodはnative/copy、content_typeはsong/music_guide、item_idは既存カタログにある曲IDだけです。共有タイトル、入力、検索語、URLクエリは送りません。native成功は共有APIが返した成功であり、配送確認ではありません。
+
+新イベントはsend_to=G-H3JRZ1NCM9に固定し、ga-disableを尊重。page_locationは生成済みの正規URL、page_referrerは空です。処理中の連打・失敗・キャンセル・古いPromise完了を除外し、計測が失敗しても共有UIを保ちます。新しいGoogleタグ/configはありません。
+
+生成元はsrc/analytics.jsとsrc/share-page.js。build.pyがコピーします。node --test scripts/verify_share.cjs で成功・キャンセル・失敗・重複・離脱を確認します。公開後のGA受信は別確認です。

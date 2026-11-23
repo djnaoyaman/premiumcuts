@@ -23,6 +23,9 @@ function mountSharePanel(root, { nav = navigator, lifecycle = window } = {}) {
     actions.setAttribute('aria-busy', String(value));
     for (const button of buttons) button.setAttribute('aria-disabled', String(value));
   }
+  function reportShare(method) {
+    try { lifecycle.PremiumAnalytics?.share(method, page.url); } catch (_) {}
+  }
   function fallback(message) {
     status.textContent = message;
     manual.open = true;
@@ -44,14 +47,14 @@ function mountSharePanel(root, { nav = navigator, lifecycle = window } = {}) {
           return;
         }
         await nav.share({ title: page.title, url: page.url });
-        if (id === operation) status.textContent = '共有操作が完了しました。';
+        if (id === operation) { reportShare('native'); status.textContent = '共有操作が完了しました。'; }
       } else {
         if (typeof nav.clipboard?.writeText !== 'function') {
           fallback('自動コピーを利用できません。下のURLを選択してコピーしてください。');
           return;
         }
         await nav.clipboard.writeText(page.url);
-        if (id === operation) status.textContent = 'URLをコピーしました。';
+        if (id === operation) { reportShare('copy'); status.textContent = 'URLをコピーしました。'; }
       }
     } catch (error) {
       if (id !== operation) return;
