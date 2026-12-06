@@ -10,7 +10,7 @@ assert entries
 for entry in entries:assert entry.find('s:lastmod',ns).text==expected
 pages=list(dist.rglob('*.html'))
 for page in pages:
- s=page.read_text();dates=re.findall(r'<time datetime="([^"]+)">([^<]+)</time>',s)
+ s=page.read_text();dates=re.findall(r'<p class="site-updated">最終更新：<time datetime="([^"]+)">([^<]+)</time></p>',s)
  assert dates==[(expected,japanese_timestamp(expected))],page
  if page.name=='404.html':continue
  data=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',s).group(1))
@@ -18,6 +18,14 @@ for page in pages:
  assert len(web)==2 and all(v['dateModified']==expected for v in web),page
  assert all('datePublished' not in v for v in web),page
 assert len(entries)==len(pages)-1
+from datetime import datetime
+audio_updates=json.loads((root/'audio_updates.json').read_text())
+audio=json.loads((dist/'catalog-public.json').read_text())['audio']
+audio_by_id={record['id']:record for record in audio}
+current=max((entry for entry in audio_updates if audio_by_id.get(entry['track_id'],{}).get('videoId')==entry['video_id']),key=lambda entry:datetime.fromisoformat(entry['updated_at']))
+notice=re.search(r'<section class="latest-audio wrap".*?</section>',(dist/'index.html').read_text()).group()
+assert f'<time datetime="{current["updated_at"]}">{japanese_timestamp(current["updated_at"])}</time>' in notice
+assert f'/tracks/{current["track_id"]}.html"' in notice
 with tempfile.TemporaryDirectory() as tmp:
  p=Path(tmp)
  def git(*args,day=None):
