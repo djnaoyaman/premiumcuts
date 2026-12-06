@@ -12,7 +12,7 @@ SOURCE_PATHS = (
     'build.py', 'share_metadata.py', 'update_dates.py', 'catalog_style.py',
     'spinout_features.py', 'selection.tsv', 'cd_catalog.json', 'features.json',
     'about_profile.json', 'myspin.json', 'one_note_samba.json', 'research.json',
-    'audio_sources.json', 'editorial_updates.json', 'src',
+    'audio_sources.json', 'audio_updates.json', 'editorial_updates.json', 'src',
     'scripts/render_social_cards.py',
 )
 # Reviewed source-export baseline for non-Git local previews. Not datetime.now().

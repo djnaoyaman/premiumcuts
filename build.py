@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime
 import json,html,re,shutil,unicodedata,collections,os,hashlib
 from urllib.parse import quote
 from update_dates import source_modified, japanese_timestamp
@@ -98,7 +99,32 @@ for a in research['articles']:
 
 
 # Explicit recording sources supplied after the editorial research pass.
-players.update(json.loads((P/'audio_sources.json').read_text()))
+audio_sources=json.loads((P/'audio_sources.json').read_text())
+players.update(audio_sources)
+
+# Only dated additions that still have the identified canonical recording qualify.
+audio_updates=json.loads((P/'audio_updates.json').read_text())
+for entry in audio_updates:
+ if datetime.fromisoformat(entry['updated_at']).utcoffset() is None:
+  raise ValueError('Audio update dates require a time zone')
+ if entry['track_id'] not in track_by_id:
+  raise ValueError('Audio update references a track outside the fixed archive')
+active_audio_updates=[entry for entry in audio_updates if players.get(entry['track_id'],{}).get('id')==entry['video_id']]
+latest_audio_update=max(active_audio_updates,key=lambda entry: datetime.fromisoformat(entry['updated_at']),default=None)
+
+def latest_audio_notice():
+ if latest_audio_update is None:return ''
+ entry=latest_audio_update
+ t=track_by_id[entry['track_id']]
+ stamp=entry['updated_at']
+ return (
+  '<section class="latest-audio wrap" aria-labelledby="latest-audio-title">'
+  '<div class="latest-audio-meta"><h2 id="latest-audio-title">最新の音源追加</h2>'
+  f'<time datetime="{e(stamp)}">{japanese_timestamp(stamp)}</time></div>'
+  f'<a class="text-link" href="/tracks/{e(t["id"])}.html">'
+  f'<strong>{e(t["title"])}</strong><span>{e(t["artist"])} <span aria-hidden="true">↗</span></span>'
+  '</a></section>'
+ )
 
 # Derived selections are a separate catalog, never appended to Songs.
 myspin=json.loads((P/'myspin.json').read_text())
@@ -147,7 +173,7 @@ listening_features={'one-note-samba':{'label':'One Note Samba','ids':[v['id'] fo
 assert listening_features['one-note-samba']['ids']==[t['id'] for t in myspin if t['id'] in listening_features['one-note-samba']['ids']]
 (D/'data.js').write_text((D/'data.js').read_text()+'\nconst PREMIUM_LISTENING_FEATURES='+json.dumps(listening_features,ensure_ascii=False)+';')
 
-asset_version=hashlib.sha256(''.join((P/n).read_text() for n in ['build.py','share_metadata.py','update_dates.py','scripts/render_social_cards.py','about_profile.json','myspin.json','one_note_samba.json','spinout_features.py','features.json','artwork.py','catalog_style.py','cd_catalog.json','research.json','audio_sources.json','editorial_updates.json','src/app.js','src/fullscreen-art.js','src/fullscreen-art.css','src/player-shell.html','src/analytics.js','src/analytics-privacy.js','src/back-to-top.js','src/home-intro.js','src/about-gallery.js','src/player.js','src/premium-playback-hint.js','src/player.css','src/style.css','src/share-page.js','src/share-page.css']).encode()).hexdigest()[:12]
+asset_version=hashlib.sha256(''.join((P/n).read_text() for n in ['build.py','share_metadata.py','update_dates.py','scripts/render_social_cards.py','about_profile.json','myspin.json','one_note_samba.json','spinout_features.py','features.json','artwork.py','catalog_style.py','cd_catalog.json','research.json','audio_sources.json','audio_updates.json','editorial_updates.json','src/app.js','src/fullscreen-art.js','src/fullscreen-art.css','src/player-shell.html','src/analytics.js','src/analytics-privacy.js','src/back-to-top.js','src/home-intro.js','src/about-gallery.js','src/player.js','src/premium-playback-hint.js','src/player.css','src/style.css','src/share-page.js','src/share-page.css']).encode()).hexdigest()[:12]
 # Public-only catalog snapshots let open players receive newly published sources.
 public_audio=[dict(id=t['id'],volume=t['volume'],title=t['title'],artist=t['artist'],videoId=players[t['id']]['id'],url=players[t['id']]['url']) for t in tracks if t['id'] in players]
 # Label data is separate from fixed catalog/audio records. Release year is not production year.
@@ -178,7 +204,7 @@ def row(t):
  play=f'<button type="button" class="pc-inline-play" data-play-id="{t["id"]}" data-play-scope="volume:{t["volume"]}" aria-label="{e(t["title"])}を再生">▶</button>' if t['id'] in players else ''
  return f'''<li class="track-row" data-id="{t['id']}"><span class="track-pos">{position_label(t)}</span><a class="track-main" href="/tracks/{t['id']}.html"><strong>{e(t['title'])}</strong><span>{e(t['artist'])}</span>{badge}</a>{feature_badges(t)}{play}<a class="row-arrow" href="/tracks/{t['id']}.html" aria-label="{e(t['title'])}の詳細">↗</a></li>'''
 N=len(tracks)
-home=head('Premium Cuts Listed — World Wide Music.','Masanori SuzukiのPremium Cuts。その収録曲だけを、作品と曲順からたどる音楽アーカイブ。')+'<body id="top">'+header('volumes')+f'''<main id="main"><section class="hero wrap"><div class="hero-top"><span class="eyebrow">THE PREMIUM CUTS ARCHIVE</span><span class="eyebrow">JAZZ, BRASIL, FRENCH & MANY MORE</span></div><div class="hero-content hero-type"><h1><span>Premium Cuts</span><i>Listed.</i></h1><div class="hero-type-footer"><p class="hero-jp">音楽の世界は広かった。<br><span lang="en">World Wide Music.</span></p><div><p class="hero-copy">鈴木雅尭の「Premium Cuts」で出会った音楽を。<br>作品を開き、曲順をたどり、好きな一曲を見つける。</p><a class="round-link" href="#collection">レコード棚をのぞく <span>↓</span></a></div></div></div><div class="hero-bottom"><span class="hero-credits"><span>MIXED BY MASANORI SUZUKI</span><span>EDIT BY DJ NAOYAMAN ( NAOYA MIYAZAKI )</span></span><span>07 TAPES + 15 MIX CDS &nbsp; / &nbsp; {N} ENTRIES</span></div></section><section class="collection wrap" id="collection"><div class="section-heading"><div><span class="eyebrow">LA COLLECTION</span><h2>テープから、<i>ひらく。</i></h2></div><p>カセットとMIX CD。<br>番号が同じでも、別々の作品として。</p></div><div class="collection-label">MIX TAPES / 001—007</div><div class="volume-grid">'''+''.join(tile(v) for v in tape_volumes)+'''</div><div class="section-heading cd-section-heading"><div><span class="eyebrow">LES MIX CDS / #00—#14</span><h2>CDから、<i>ひらく。</i></h2></div><p>カセットとは異なる15タイトル。<br>ディスクごとの曲順で。</p></div><div class="volume-grid">'''+''.join(tile(v) for v in cd_volumes)+f'''</div><a class="index-card songs-index" href="/all-tracks.html"><span class="eyebrow">INDEX DES MORCEAUX</span><strong>すべての曲を<br><i>ひとつの棚に。</i></strong><span class="index-number">{N+len(myspin)}<small>曲目</small></span><span class="index-bottom">曲名・アーティストから探す <b>↗</b></span></a></section><section class="essentials-teaser wrap"><div><span class="eyebrow">FEATURE 01 / SELECTED BY DJ NAOYAMAN</span><h2>Premium Cuts<br><i>Essentials.</i></h2><p>Premium Cutsへの入口に。<br>DJ Naoyamanが選んだ、決定版のセレクション。</p><a class="text-link" href="/features/essentials.html">特集をひらく ↗</a></div><a class="essentials-summary" href="/features/essentials.html" aria-label="Premium Cuts Essentials 特集へ"><span>{essential_count} ESSENTIAL RECORDINGS ↗</span></a></section><section class="about-strip wrap"><span class="star" aria-hidden="true"><svg class="asterisk-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3v58M3 32h58M11.5 11.5l41 41M11.5 52.5l41-41" fill="none" stroke="currentColor" stroke-width="3"/></svg></span><div><span class="eyebrow">À PROPOS</span><h2>もう一度、聴きたくて。</h2><p>この棚に並ぶのは「Premium Cuts」の収録曲だけ。<br>まずは曲目と曲順を。音楽の背景や映像は、一曲ずつ大切に。</p><a class="text-link" href="/about.html">このアーカイブについて ↗</a></div></section></main>'''+footer()+'</body></html>'
+home=head('Premium Cuts Listed — World Wide Music.','Masanori SuzukiのPremium Cuts。その収録曲だけを、作品と曲順からたどる音楽アーカイブ。')+'<body id="top">'+header('volumes')+f'''<main id="main"><section class="hero wrap"><div class="hero-top"><span class="eyebrow">THE PREMIUM CUTS ARCHIVE</span><span class="eyebrow">JAZZ, BRASIL, FRENCH & MANY MORE</span></div><div class="hero-content hero-type"><h1><span>Premium Cuts</span><i>Listed.</i></h1><div class="hero-type-footer"><p class="hero-jp">音楽の世界は広かった。<br><span lang="en">World Wide Music.</span></p><div><p class="hero-copy">鈴木雅尭の「Premium Cuts」で出会った音楽を。<br>作品を開き、曲順をたどり、好きな一曲を見つける。</p><a class="round-link" href="#collection">レコード棚をのぞく <span>↓</span></a></div></div></div><div class="hero-bottom"><span class="hero-credits"><span>MIXED BY MASANORI SUZUKI</span><span>EDIT BY DJ NAOYAMAN ( NAOYA MIYAZAKI )</span></span><span>07 TAPES + 15 MIX CDS &nbsp; / &nbsp; {N} ENTRIES</span></div></section>{latest_audio_notice()}<section class="collection wrap" id="collection"><div class="section-heading"><div><span class="eyebrow">LA COLLECTION</span><h2>テープから、<i>ひらく。</i></h2></div><p>カセットとMIX CD。<br>番号が同じでも、別々の作品として。</p></div><div class="collection-label">MIX TAPES / 001—007</div><div class="volume-grid">'''+''.join(tile(v) for v in tape_volumes)+'''</div><div class="section-heading cd-section-heading"><div><span class="eyebrow">LES MIX CDS / #00—#14</span><h2>CDから、<i>ひらく。</i></h2></div><p>カセットとは異なる15タイトル。<br>ディスクごとの曲順で。</p></div><div class="volume-grid">'''+''.join(tile(v) for v in cd_volumes)+f'''</div><a class="index-card songs-index" href="/all-tracks.html"><span class="eyebrow">INDEX DES MORCEAUX</span><strong>すべての曲を<br><i>ひとつの棚に。</i></strong><span class="index-number">{N+len(myspin)}<small>曲目</small></span><span class="index-bottom">曲名・アーティストから探す <b>↗</b></span></a></section><section class="essentials-teaser wrap"><div><span class="eyebrow">FEATURE 01 / SELECTED BY DJ NAOYAMAN</span><h2>Premium Cuts<br><i>Essentials.</i></h2><p>Premium Cutsへの入口に。<br>DJ Naoyamanが選んだ、決定版のセレクション。</p><a class="text-link" href="/features/essentials.html">特集をひらく ↗</a></div><a class="essentials-summary" href="/features/essentials.html" aria-label="Premium Cuts Essentials 特集へ"><span>{essential_count} ESSENTIAL RECORDINGS ↗</span></a></section><section class="about-strip wrap"><span class="star" aria-hidden="true"><svg class="asterisk-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3v58M3 32h58M11.5 11.5l41 41M11.5 52.5l41-41" fill="none" stroke="currentColor" stroke-width="3"/></svg></span><div><span class="eyebrow">À PROPOS</span><h2>もう一度、聴きたくて。</h2><p>この棚に並ぶのは「Premium Cuts」の収録曲だけ。<br>まずは曲目と曲順を。音楽の背景や映像は、一曲ずつ大切に。</p><a class="text-link" href="/about.html">このアーカイブについて ↗</a></div></section></main>'''+footer()+'</body></html>'
 (D/'index.html').write_text(home)
 for v in tape_volumes:
  vid=v['id'];i=int(vid)

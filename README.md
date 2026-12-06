@@ -112,3 +112,16 @@ not an article research-review date, which remains unchanged. Production needs
 full Git history (checkout fetch-depth: 0). Non-Git source exports use the
 explicit reviewed baseline in update_dates.py, never the current build time.
 Run python scripts/verify_update_dates.py after building.
+
+### Latest audio addition on the home page
+
+For a verified audio addition to an existing archive track, include a record in
+`audio_updates.json` in the same release as the source change. Set `track_id`
+to its existing canonical track ID, `video_id` to its approved recording and
+`updated_at` to the editorial update timestamp with an explicit offset
+(e.g. `+09:00`). For the initial historical entry, the date is from the
+successful Pages deployment. Do not append for site layout changes, routine
+rebuilds, or failed/unpublished candidates. The home page uses the most recent
+entry whose recording is still present and shows it in JST; a replaced or removed
+recording cannot produce a misleading link. This does not change the mix catalog
+or Essentials.
