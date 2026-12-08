@@ -40,8 +40,8 @@ for p in D.rglob('*.html'):
   assert title not in track_titles, ('Track placements need distinct titles',track_titles.get(title),p)
   track_titles[title]=p
  canonical=[x['href'] for x in h.links if x.get('rel')=='canonical'];assert len(canonical)==1,p
- assert len(re.findall(r'<(?:nav|div)\b[^>]*class="[^"]*\bbreadcrumb\b[^"]*"',s))==(0 if p.name=='index.html' else 1),p
- expected=origin+('/' if p.name=='index.html' else '/'+p.relative_to(D).as_posix())
+ assert len(re.findall(r'<(?:nav|div)\b[^>]*class="[^"]*\bbreadcrumb\b[^"]*"',s))==(0 if p==D/'index.html' else 1),p
+ rel=p.relative_to(D).as_posix();expected=origin+{'index.html':'/','update/index.html':'/update/'}.get(rel,'/'+rel)
  assert canonical[0]==expected,(p,canonical)
  assert h.meta['og:url']==expected,p
  for k in ['description','og:title','og:description','og:image','og:image:alt','twitter:title','twitter:description','twitter:image','twitter:image:alt']:assert h.meta.get(k),(p,k)
@@ -51,7 +51,7 @@ for p in D.rglob('*.html'):
    u=x['href'];assert u.startswith('/premiumcuts/'),(p,u);assert (D/u.removeprefix('/premiumcuts/')).exists(),u
  graph=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',s).group(1))['@graph']
  assert graph[1]['url']==expected
- if p.name!='index.html':assert graph[2]['@type']=='BreadcrumbList' and graph[2]['itemListElement'][-1]['item']==expected,p
+ if p!=D/'index.html':assert graph[2]['@type']=='BreadcrumbList' and graph[2]['itemListElement'][-1]['item']==expected,p
  assert 'mossyelf' not in s,p
 urls=[x.text for x in ET.parse(D/'sitemap.xml').getroot().iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
 assert len(urls)==len(set(urls))==count-1

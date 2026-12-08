@@ -9,7 +9,7 @@ for page in D.rglob('*.html'):
     markup = page.read_text()
     main = re.search(r'<main\b.*?</main>', markup, re.S).group()
     crumbs = re.findall(r'<nav class="breadcrumb" aria-label="パンくず">(.*?)</nav>', main)
-    assert len(crumbs) == (0 if page.name == 'index.html' else 1), page
+    assert len(crumbs) == (0 if page == D / 'index.html' else 1), page
     if not crumbs:
         continue
     crumb = crumbs[0]
@@ -31,7 +31,7 @@ for page in D.rglob('*.html'):
 def current(relative):
     return html.unescape(re.search(r'<span[^>]*aria-current="page">(.*?)</span>', (D / relative).read_text()).group(1))
 
-for relative, name in [('tracks.html', 'Songs'), ('my-spin.html', 'Spinout'), ('features/essentials.html', 'Essentials'), ('about.html', 'About'), ('all-tracks.html', 'すべての曲'), ('404.html', '404')]:
+for relative, name in [('tracks.html', 'Songs'), ('my-spin.html', 'Spinout'), ('features/essentials.html', 'Essentials'), ('about.html', 'About'), ('all-tracks.html', 'すべての曲'), ('update/index.html', 'Update'), ('404.html', '404')]:
     assert current(relative) == name, relative
 assert current('tracks/001-a-03.html') == 'Tant de nuits (Bitter Sweet Samba)'
 assert current('tracks/myspin-cliff-richard-one-note-samba.html') == 'One Note Samba'

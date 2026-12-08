@@ -19,7 +19,7 @@ def breadcrumb_markup(parts,current_id=''):
 
 def page_breadcrumbs(rel,label,catalog,base_path):
  home=('HOME',base_path+'/')
- labels={'/tracks.html':'Songs','/my-spin.html':'Spinout','/features/essentials.html':'Essentials','/all-tracks.html':'すべての曲','/about.html':'About','/player.html':'Player'}
+ labels={'/update/index.html':'Update','/tracks.html':'Songs','/my-spin.html':'Spinout','/features/essentials.html':'Essentials','/all-tracks.html':'すべての曲','/about.html':'About','/player.html':'Player'}
  if rel=='/features/one-note-samba.html':return [home,('Spinout',base_path+'/my-spin.html'),('One Note Samba',None)]
  if rel in labels:return [home,(labels[rel],None)]
  volumes={v['id']:v for v in catalog['volumes']}
@@ -62,7 +62,7 @@ def enrich(dist,origin,base_path,modified):
  catalog=json.loads((dist/'catalog-public.json').read_text())
  pages=sorted(p for p in dist.rglob('*.html') if p.name!='404.html')
  for page in pages:
-  s=page.read_text().replace('rel="apple-touch-icon"','rel="apple-touch-icon" sizes="180x180"');rel='/'+page.relative_to(dist).as_posix();url=origin+('/' if rel=='/index.html' else rel)
+  s=page.read_text().replace('rel="apple-touch-icon"','rel="apple-touch-icon" sizes="180x180"');rel='/'+page.relative_to(dist).as_posix();url=origin+({'/index.html':'/','/update/index.html':'/update/'}.get(rel,rel))
   title=html.unescape(re.search(r'<title>(.*?)</title>',s).group(1))
   desc=html.unescape(re.search(r'<meta name="description" content="([^"]*)"',s).group(1))
   # Public canonical data is built server-side, not from current query/player state.
@@ -110,4 +110,4 @@ def enrich(dist,origin,base_path,modified):
   s=re.sub(r'(<meta (?:property|name)="'+key+r'" content=")[^"]*',lambda m:m[1]+esc(image_alt),s)
  (dist/'404.html').write_text(s,encoding='utf-8')
  (dist/'social-card-manifest.json').write_text(json.dumps({'schema':1,'width':1200,'height':630,'pages':cards},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
- (dist/'llms.txt').write_text(f'''# Premium Cuts Listed\n\nPublic music-track archive and listening guide. This file is a navigation aid, not a ranking or indexing guarantee.\n\n- [About]({origin}/about.html): scope and editorial background.\n- [Songs]({origin}/tracks.html): original Premium Cuts track placements, in published order.\n- [Essentials]({origin}/features/essentials.html): the owner's explicitly selected subset of Songs.\n- [Spinout]({origin}/my-spin.html): an independent derived selection, not original Premium Cuts contents.\n- [All tracks]({origin}/all-tracks.html): category-separated public index.\n- [Sitemap]({origin}/sitemap.xml): canonical public pages.\n\nTrack pages distinguish verified release information, references, interpretation and unresolved information. Read their cited sources and uncertainty notes. Embedded YouTube availability varies; the archive does not host the recordings. Query filters are views of Songs, not separate releases.\n''',encoding='utf-8')
+ (dist/'llms.txt').write_text(f'''# Premium Cuts Listed\n\nPublic music-track archive and listening guide. This file is a navigation aid, not a ranking or indexing guarantee.\n\n- [About]({origin}/about.html): scope and editorial background.\n- [Songs]({origin}/tracks.html): original Premium Cuts track placements, in published order.\n- [Essentials]({origin}/features/essentials.html): the owner's explicitly selected subset of Songs.\n- [Spinout]({origin}/my-spin.html): an independent derived selection, not original Premium Cuts contents.\n- [All tracks]({origin}/all-tracks.html): category-separated public index.\n- [Update]({origin}/update/): dated audio additions, newest first.\n- [Sitemap]({origin}/sitemap.xml): canonical public pages.\n\nTrack pages distinguish verified release information, references, interpretation and unresolved information. Read their cited sources and uncertainty notes. Embedded YouTube availability varies; the archive does not host the recordings. Query filters are views of Songs, not separate releases.\n''',encoding='utf-8')

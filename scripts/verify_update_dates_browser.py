@@ -20,20 +20,39 @@ async def main():
      if r.request.url.startswith((origin,'https://fonts.googleapis.com/','https://fonts.gstatic.com/')):await r.continue_()
      else:await r.abort()
     await context.route('**/*',route);page=await context.new_page()
-    for path in ['','features/essentials.html','tracks/cd-00-d1-10.html']:
+    for path in ['','update/','features/essentials.html','tracks/cd-00-d1-10.html']:
      await page.goto(origin+'/premiumcuts/'+path,wait_until='networkidle')
      if not path:
       section=page.get_by_role('region',name='最新の音源追加')
       await section.scroll_into_view_if_needed()
       assert await section.is_visible()
-      assert 'JST' in await section.locator('time').inner_text()
-      update_link=section.get_by_role('link')
-      assert await update_link.is_visible()
-      href=await update_link.get_attribute('href')
-      assert href.startswith('/premiumcuts/tracks/') and href.endswith('.html')
-      assert (await context.request.get(origin+href)).ok
+      track_links=section.locator('.audio-update-track')
+      assert await track_links.count()==3
+      assert all(['JST' in await t.inner_text() for t in await section.locator('time').all()])
+      for link in await track_links.all():
+       assert await link.is_visible()
+       href=await link.get_attribute('href')
+       assert href.startswith('/premiumcuts/tracks/') and href.endswith('.html')
+       assert (await context.request.get(origin+href)).ok
+      archive_link=section.get_by_role('link',name='音源追加の履歴 · Update')
+      assert await archive_link.get_attribute('href')=='/premiumcuts/update/'
       assert await section.evaluate('(e)=>Array.from(e.querySelectorAll("h2,time,strong")).every(n=>{const b=n.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.height>0})')
       await section.screenshot(path=str(out/f'{width}-latest-audio.png'))
+      await page.evaluate('window.__updateNavigationDocument = document')
+      await archive_link.click()
+      await page.wait_for_url('**/premiumcuts/update/')
+      assert await page.get_by_role('heading',name='Update',exact=True).is_visible()
+      assert await page.evaluate('window.__updateNavigationDocument === document')
+      assert await page.locator('[data-page-share]').get_attribute('data-share-url')=='https://djnaoyaman.github.io/premiumcuts/update/'
+      await page.go_back()
+      await section.wait_for(state='visible')
+     elif path=='update/':
+      assert await page.get_by_role('heading',name='Update',exact=True).is_visible()
+      rows=page.locator('.audio-history .audio-update-row')
+      dates=await rows.evaluate_all("nodes=>nodes.map(n=>n.dataset.addedDate)")
+      assert len(dates)>=3 and dates==sorted(dates,reverse=True)
+      assert await rows.first.get_by_role('link').is_visible()
+      assert await page.locator('link[rel="canonical"]').get_attribute('href')=='https://djnaoyaman.github.io/premiumcuts/update/'
      footer=page.locator('.site-updated');await footer.scroll_into_view_if_needed()
      assert await footer.is_visible()
      box=await footer.bounding_box();assert box and box['width']>0 and box['height']>0
@@ -48,5 +67,5 @@ async def main():
     await context.close()
    await browser.close()
  finally:server.shutdown();server.server_close()
- (out/'report.json').write_text(json.dumps(checks,indent=2));print('PASS painted update-date footer on home, Essentials and track detail at 320/390/1200')
+ (out/'report.json').write_text(json.dumps(checks,indent=2));print('PASS painted update-date footer on home, Update, Essentials and track detail at 320/390/1200')
 if __name__=='__main__':asyncio.run(main())

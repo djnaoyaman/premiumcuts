@@ -18,14 +18,47 @@ for page in pages:
  assert len(web)==2 and all(v['dateModified']==expected for v in web),page
  assert all('datePublished' not in v for v in web),page
 assert len(entries)==len(pages)-1
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
+jst=timezone(timedelta(hours=9))
 audio_updates=json.loads((root/'audio_updates.json').read_text())
 audio=json.loads((dist/'catalog-public.json').read_text())['audio']
 audio_by_id={record['id']:record for record in audio}
-current=max((entry for entry in audio_updates if audio_by_id.get(entry['track_id'],{}).get('videoId')==entry['video_id']),key=lambda entry:datetime.fromisoformat(entry['updated_at']))
+historical=json.loads((root/'audio_history.json').read_text())
+historical_dates={}
+for batch in historical:
+ assert re.fullmatch(r'[0-9a-f]{40}',batch['commit'])
+ assert type(batch['run']) is type(batch['prior_run']) is int and batch['run']!=batch['prior_run']
+ day=date.fromisoformat(batch['date'])
+ for tid in batch['track_ids']:
+  assert tid not in historical_dates
+  historical_dates[tid]=day
+explicit=sorted((entry for entry in audio_updates if audio_by_id.get(entry['track_id'],{}).get('videoId')==entry['video_id']),key=lambda entry:datetime.fromisoformat(entry['updated_at']),reverse=True)
+explicit_by_track={}
+for entry in explicit:explicit_by_track.setdefault(entry['track_id'],entry)
+historical_dates={tid:day for tid,day in historical_dates.items() if tid in audio_by_id}
+expected_by_track={**historical_dates,**{tid:datetime.fromisoformat(entry['updated_at']).astimezone(jst).date() for tid,entry in explicit_by_track.items()}}
+row=re.compile(r'<li class="audio-update-row" data-track-id="([^"]+)" data-added-date="([^"]+)">')
 notice=re.search(r'<section class="latest-audio wrap".*?</section>',(dist/'index.html').read_text()).group()
-assert f'<time datetime="{current["updated_at"]}">{japanese_timestamp(current["updated_at"])}</time>' in notice
-assert f'/tracks/{current["track_id"]}.html"' in notice
+archive=(dist/'update/index.html').read_text()
+assert '<h1>Update</h1>' in archive
+assert 'href="/premiumcuts/update/"' in notice
+assert 'href="/premiumcuts/#latest-audio"' in archive
+full=row.findall(archive);recent=row.findall(notice)
+assert len(full)==len({tid for tid,day in full})==len(expected_by_track)
+assert len(recent)==min(3,len(full)) and recent==full[:3]
+assert dict((tid,date.fromisoformat(day)) for tid,day in full)==expected_by_track
+assert [day for tid,day in full]==sorted((day for tid,day in full),reverse=True)
+assert re.findall(r'<h2 id="audio-day-([\d-]+)"',archive)==list(dict.fromkeys(day for tid,day in full))
+for tid,day in full:
+ assert f'href="/premiumcuts/tracks/{tid}.html"' in archive
+ assert (dist/f'tracks/{tid}.html').exists()
+for tid,_ in recent:
+ assert f'href="/premiumcuts/tracks/{tid}.html"' in notice
+ entry=explicit_by_track.get(tid)
+ if entry:
+  stamp=entry['updated_at']
+  assert f'<time datetime="{stamp}">{japanese_timestamp(stamp)}</time>' in notice
+print(f'PASS latest {len(recent)} and Update archive with {len(full)} dated audio additions, newest first')
 with tempfile.TemporaryDirectory() as tmp:
  p=Path(tmp)
  def git(*args,day=None):

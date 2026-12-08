@@ -1,5 +1,5 @@
 from pathlib import Path
-from datetime import datetime
+from datetime import date,datetime,time,timedelta,timezone
 import json,html,re,shutil,unicodedata,collections,os,hashlib
 from urllib.parse import quote
 from update_dates import source_modified, japanese_timestamp
@@ -102,29 +102,60 @@ for a in research['articles']:
 audio_sources=json.loads((P/'audio_sources.json').read_text())
 players.update(audio_sources)
 
-# Only dated additions that still have the identified canonical recording qualify.
-audio_updates=json.loads((P/'audio_updates.json').read_text())
-for entry in audio_updates:
- if datetime.fromisoformat(entry['updated_at']).utcoffset() is None:
-  raise ValueError('Audio update dates require a time zone')
- if entry['track_id'] not in track_by_id:
-  raise ValueError('Audio update references a track outside the fixed archive')
-active_audio_updates=[entry for entry in audio_updates if players.get(entry['track_id'],{}).get('id')==entry['video_id']]
-latest_audio_update=max(active_audio_updates,key=lambda entry: datetime.fromisoformat(entry['updated_at']),default=None)
+# Current, dated audio additions only. A verified historical date belongs to
+# the track placement; later source replacements don't change its first date.
+JST=timezone(timedelta(hours=9))
+def audio_stamp(stamp):
+ dt=datetime.fromisoformat(stamp)
+ if dt.utcoffset() is None:raise ValueError('Audio update dates require a time zone')
+ return dt.astimezone(JST)
+
+audio_by_date={}
+audio_history=json.loads((P/'audio_history.json').read_text())
+seen_historical=set()
+for batch in audio_history:
+ day=date.fromisoformat(batch['date'])
+ for tid in batch['track_ids']:
+  if tid not in track_by_id or tid in seen_historical:
+   raise ValueError(f'Invalid or duplicate historical audio addition: {tid}')
+  seen_historical.add(tid)
+  if players.get(tid,{}).get('id'):
+   audio_by_date[tid]=(datetime.combine(day,time.min,JST),False,day.isoformat())
+for entry in json.loads((P/'audio_updates.json').read_text()):
+ tid=entry['track_id'];stamp=entry['updated_at'];dt=audio_stamp(stamp)
+ if tid not in track_by_id:raise ValueError('Audio update references a track outside the fixed archive')
+ before=audio_by_date.get(tid)
+ if players.get(tid,{}).get('id')==entry['video_id'] and (not before or not before[1] or dt>before[0]):
+  audio_by_date[tid]=(dt,True,stamp)
+dated_audio=sorted(audio_by_date,key=lambda tid:audio_by_date[tid][0],reverse=True)
+audio_day=lambda tid:audio_by_date[tid][0].date()
+def day_label(day):return f'{day.year}年{day.month}月{day.day}日'
+def audio_row(tid,show_date=True):
+ track=track_by_id[tid]
+ dt,precise,stamp=audio_by_date[tid]
+ label=japanese_timestamp(stamp) if precise else day_label(dt.date())+' JST'
+ # Day headings supply the date for archive rows without a known clock time.
+ stamp_node=f'<time datetime="{e(stamp)}">{e(label)}</time>' if show_date else ''
+ return (f'<li class="audio-update-row" data-track-id="{e(tid)}" data-added-date="{dt.date()}">'
+         f'<a class="audio-update-track" href="/tracks/{e(tid)}.html"><strong>{e(track["title"])}</strong>'
+         f'<span>{e(track["artist"])}</span></a>{stamp_node}</li>')
 
 def latest_audio_notice():
- if latest_audio_update is None:return ''
- entry=latest_audio_update
- t=track_by_id[entry['track_id']]
- stamp=entry['updated_at']
- return (
-  '<section class="latest-audio wrap" aria-labelledby="latest-audio-title">'
-  '<div class="latest-audio-meta"><h2 id="latest-audio-title">最新の音源追加</h2>'
-  f'<time datetime="{e(stamp)}">{japanese_timestamp(stamp)}</time></div>'
-  f'<a class="text-link" href="/tracks/{e(t["id"])}.html">'
-  f'<strong>{e(t["title"])}</strong><span>{e(t["artist"])} <span aria-hidden="true">↗</span></span>'
-  '</a></section>'
- )
+ if not dated_audio:return ''
+ return ('<section class="latest-audio wrap" id="latest-audio" aria-labelledby="latest-audio-title">'
+         '<div class="latest-audio-meta"><h2 id="latest-audio-title">最新の音源追加</h2>'
+         '<a class="text-link" href="/update/">音源追加の履歴 · Update</a></div>'
+         '<ol class="latest-audio-list">'+''.join(audio_row(tid) for tid in dated_audio[:3])+'</ol></section>')
+
+def audio_history_sections():
+ days=collections.defaultdict(list)
+ for tid in dated_audio:days[audio_day(tid)].append(tid)
+ return ''.join(
+  f'<section class="audio-history-day" aria-labelledby="audio-day-{day}">'
+  f'<h2 id="audio-day-{day}"><time datetime="{day}">{day_label(day)}</time></h2>'
+  '<ol class="audio-history-list">'+''.join(audio_row(tid,show_date=audio_by_date[tid][1]) for tid in tids)+'</ol></section>'
+  for day,tids in days.items()
+ ) or '<p>追加日を確認できた音源はまだありません。</p>'
 
 # Derived selections are a separate catalog, never appended to Songs.
 myspin=json.loads((P/'myspin.json').read_text())
@@ -173,7 +204,7 @@ listening_features={'one-note-samba':{'label':'One Note Samba','ids':[v['id'] fo
 assert listening_features['one-note-samba']['ids']==[t['id'] for t in myspin if t['id'] in listening_features['one-note-samba']['ids']]
 (D/'data.js').write_text((D/'data.js').read_text()+'\nconst PREMIUM_LISTENING_FEATURES='+json.dumps(listening_features,ensure_ascii=False)+';')
 
-asset_version=hashlib.sha256(''.join((P/n).read_text() for n in ['build.py','share_metadata.py','update_dates.py','scripts/render_social_cards.py','about_profile.json','myspin.json','one_note_samba.json','spinout_features.py','features.json','artwork.py','catalog_style.py','cd_catalog.json','research.json','audio_sources.json','audio_updates.json','editorial_updates.json','src/app.js','src/fullscreen-art.js','src/fullscreen-art.css','src/player-shell.html','src/analytics.js','src/analytics-privacy.js','src/back-to-top.js','src/home-intro.js','src/about-gallery.js','src/player.js','src/premium-playback-hint.js','src/player.css','src/style.css','src/share-page.js','src/share-page.css']).encode()).hexdigest()[:12]
+asset_version=hashlib.sha256(''.join((P/n).read_text() for n in ['build.py','share_metadata.py','update_dates.py','scripts/render_social_cards.py','about_profile.json','myspin.json','one_note_samba.json','spinout_features.py','features.json','artwork.py','catalog_style.py','cd_catalog.json','research.json','audio_sources.json','audio_updates.json','audio_history.json','editorial_updates.json','src/app.js','src/fullscreen-art.js','src/fullscreen-art.css','src/player-shell.html','src/analytics.js','src/analytics-privacy.js','src/back-to-top.js','src/home-intro.js','src/about-gallery.js','src/player.js','src/premium-playback-hint.js','src/player.css','src/style.css','src/share-page.js','src/share-page.css']).encode()).hexdigest()[:12]
 # Public-only catalog snapshots let open players receive newly published sources.
 public_audio=[dict(id=t['id'],volume=t['volume'],title=t['title'],artist=t['artist'],videoId=players[t['id']]['id'],url=players[t['id']]['url']) for t in tracks if t['id'] in players]
 # Label data is separate from fixed catalog/audio records. Release year is not production year.
@@ -206,6 +237,11 @@ def row(t):
 N=len(tracks)
 home=head('Premium Cuts Listed — World Wide Music.','Masanori SuzukiのPremium Cuts。その収録曲だけを、作品と曲順からたどる音楽アーカイブ。')+'<body id="top">'+header('volumes')+f'''<main id="main"><section class="hero wrap"><div class="hero-top"><span class="eyebrow">THE PREMIUM CUTS ARCHIVE</span><span class="eyebrow">JAZZ, BRASIL, FRENCH & MANY MORE</span></div><div class="hero-content hero-type"><h1><span>Premium Cuts</span><i>Listed.</i></h1><div class="hero-type-footer"><p class="hero-jp">音楽の世界は広かった。<br><span lang="en">World Wide Music.</span></p><div><p class="hero-copy">鈴木雅尭の「Premium Cuts」で出会った音楽を。<br>作品を開き、曲順をたどり、好きな一曲を見つける。</p><a class="round-link" href="#collection">レコード棚をのぞく <span>↓</span></a></div></div></div><div class="hero-bottom"><span class="hero-credits"><span>MIXED BY MASANORI SUZUKI</span><span>EDIT BY DJ NAOYAMAN ( NAOYA MIYAZAKI )</span></span><span>07 TAPES + 15 MIX CDS &nbsp; / &nbsp; {N} ENTRIES</span></div></section>{latest_audio_notice()}<section class="collection wrap" id="collection"><div class="section-heading"><div><span class="eyebrow">LA COLLECTION</span><h2>テープから、<i>ひらく。</i></h2></div><p>カセットとMIX CD。<br>番号が同じでも、別々の作品として。</p></div><div class="collection-label">MIX TAPES / 001—007</div><div class="volume-grid">'''+''.join(tile(v) for v in tape_volumes)+'''</div><div class="section-heading cd-section-heading"><div><span class="eyebrow">LES MIX CDS / #00—#14</span><h2>CDから、<i>ひらく。</i></h2></div><p>カセットとは異なる15タイトル。<br>ディスクごとの曲順で。</p></div><div class="volume-grid">'''+''.join(tile(v) for v in cd_volumes)+f'''</div><a class="index-card songs-index" href="/all-tracks.html"><span class="eyebrow">INDEX DES MORCEAUX</span><strong>すべての曲を<br><i>ひとつの棚に。</i></strong><span class="index-number">{N+len(myspin)}<small>曲目</small></span><span class="index-bottom">曲名・アーティストから探す <b>↗</b></span></a></section><section class="essentials-teaser wrap"><div><span class="eyebrow">FEATURE 01 / SELECTED BY DJ NAOYAMAN</span><h2>Premium Cuts<br><i>Essentials.</i></h2><p>Premium Cutsへの入口に。<br>DJ Naoyamanが選んだ、決定版のセレクション。</p><a class="text-link" href="/features/essentials.html">特集をひらく ↗</a></div><a class="essentials-summary" href="/features/essentials.html" aria-label="Premium Cuts Essentials 特集へ"><span>{essential_count} ESSENTIAL RECORDINGS ↗</span></a></section><section class="about-strip wrap"><span class="star" aria-hidden="true"><svg class="asterisk-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3v58M3 32h58M11.5 11.5l41 41M11.5 52.5l41-41" fill="none" stroke="currentColor" stroke-width="3"/></svg></span><div><span class="eyebrow">À PROPOS</span><h2>もう一度、聴きたくて。</h2><p>この棚に並ぶのは「Premium Cuts」の収録曲だけ。<br>まずは曲目と曲順を。音楽の背景や映像は、一曲ずつ大切に。</p><a class="text-link" href="/about.html">このアーカイブについて ↗</a></div></section></main>'''+footer()+'</body></html>'
 (D/'index.html').write_text(home)
+update_page_folder=D/'update'
+update_page_folder.mkdir(exist_ok=True)
+update_page=head('Update | Premium Cuts Listed','Premium Cuts Listedに追加した音源を、追加日が新しい順にたどる履歴。','/update/')+'<body id="top">'+header()+f'''<main id="main" class="wrap audio-history"><h1>Update</h1><p class="audio-history-lead">追加日を確認できた音源を、新しい順に掲載しています。日付は日本時間です。</p><p class="audio-history-count">掲載 {len(dated_audio)} 曲</p>{audio_history_sections()}<p class="audio-history-return"><a class="text-link" href="/#latest-audio">トップの最新3曲へ</a></p></main>'''+footer()+'</body></html>'
+(update_page_folder/'index.html').write_text(update_page)
+
 for v in tape_volumes:
  vid=v['id'];i=int(vid)
  page=head('Premium Cuts '+vid+' '+v['title']+' | Premium Cuts Listed',f'Premium Cuts {vid} {v["title"]}の収録曲一覧。Side AとSide Bの曲順から音楽をたどる。','/volumes/'+vid+'.html')+'<body id="top">'+header('volumes')+f'''<main id="main" class="wrap"><div class="breadcrumb"><a href="/#collection">作品一覧</a><span> / </span>PREMIUM CUTS {vid}</div><section class="volume-hero"><div class="volume-intro"><span class="eyebrow">MIXED BY MASANORI SUZUKI</span><h1>{e(v['title'])}<span>Premium Cuts {vid}</span></h1><p>{subtitles[i-1]}</p><div class="volume-stats"><span><b>{v['count']}</b> 曲目</span><span>SIDE A <b>{v['a']}</b></span><span>SIDE B <b>{v['b']}</b></span></div><div class="pills"><a href="#side-a">Side A ↓</a><a href="#side-b">Side B ↓</a></div></div></section><div class="record-layout"><aside class="record-sidebar"><span class="eyebrow">DANS CETTE MIXTAPE</span><a href="#side-a">Side A <span>{v['a']:02}</span></a><a href="#side-b">Side B <span>{v['b']:02}</span></a><p>曲名を選ぶと、<br>個別ページへ進めます。</p></aside><div class="track-sides">'''
@@ -347,7 +383,7 @@ for v in playable_volumes:
 # Matching sharing and home-screen assets.
 (D/'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#f2e8d7"/><circle cx="32" cy="32" r="25" fill="#126887"/><circle cx="32" cy="32" r="10" fill="#f2e8d7"/><circle cx="32" cy="32" r="3" fill="#126887"/></svg>')
 icon=Image.new('RGB',(180,180),'#f2e8d7');dr=ImageDraw.Draw(icon);dr.ellipse((15,15,165,165),fill='#126887');dr.ellipse((60,60,120,120),fill='#f2e8d7');dr.ellipse((82,82,98,98),fill='#126887');icon.save(D/'apple-touch-icon.png')
-urls=['/','/all-tracks.html','/my-spin.html','/features/essentials.html','/features/one-note-samba.html','/tracks.html','/about.html','/player.html']+['/volumes/'+v['id']+'.html' for v in volumes]+['/tracks/'+t['id']+'.html' for t in tracks+myspin]
+urls=['/','/update/','/all-tracks.html','/my-spin.html','/features/essentials.html','/features/one-note-samba.html','/tracks.html','/about.html','/player.html']+['/volumes/'+v['id']+'.html' for v in volumes]+['/tracks/'+t['id']+'.html' for t in tracks+myspin]
 (D/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+origin+u+'</loc><lastmod>'+SOURCE_MODIFIED+'</lastmod></url>' for u in urls)+'</urlset>');(D/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')
 print(json.dumps({'volumes':len(volumes),'entries':len(tracks),'corrected':sum(t['status']=='corrected' for t in tracks),'pending':sum(t['status']=='pending' for t in tracks),'counts':[(v['id'],v['count']) for v in volumes]},ensure_ascii=False))
 
