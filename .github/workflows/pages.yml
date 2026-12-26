@@ -59,6 +59,7 @@ jobs:
       - name: Verify fixed catalog and collection isolation
         run: |
           python scripts/verify_update_dates.py
+          python scripts/verify_official_listening.py
           python scripts/verify_home_index.py
           python scripts/verify_about_gallery.py
           python scripts/verify_about_profile.py

@@ -1,0 +1,18 @@
+{
+  "cd-13-d1-29": {
+    "url": "https://fromthestacks.bandcamp.com/track/focus",
+    "provider": "Numero Group / From The Stacks（Bandcamp）",
+    "release": "As Long As There's Music（1975年録音、2019年公式復刻）",
+    "duration": "2:00",
+    "verified_at": "2026-12-27T08:02:00+09:00",
+    "evidence": ["https://fromthestacks.bandcamp.com/album/as-long-as-theres-music", "https://music.apple.com/jp/playlist/numero-group-dinner-party/pl.f84b2e1ac5dd472db164aa55a78caf60"]
+  },
+  "cd-02-d1-18": {
+    "url": "https://nyny.bandcamp.com/track/i-wanna-be-like-you",
+    "provider": "New York New York / Sartorial Records（Bandcamp）",
+    "release": "Let's Go Let's Blow（2020年公式再発、1985年EP曲と2023年日本盤復刻の曲名・尺を照合）",
+    "duration": "3:24",
+    "verified_at": "2026-12-27T08:02:00+09:00",
+    "evidence": ["https://nyny.bandcamp.com/album/lets-go-lets-blow", "https://nyny.bandcamp.com/album/i-wanna-be-like-you-3-track-ep"]
+  }
+}
