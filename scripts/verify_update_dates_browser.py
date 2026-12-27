@@ -1,5 +1,6 @@
 """Actual painted footer dates at mobile/desktop widths; no external audio."""
 import asyncio,json
+from datetime import datetime
 from functools import partial
 from http.server import ThreadingHTTPServer
 from threading import Thread
@@ -8,6 +9,8 @@ from verify_essentials_experience_browser import MOCK
 from playwright.async_api import async_playwright
 async def main():
  out=ROOT/'qa/update-dates';out.mkdir(parents=True,exist_ok=True)
+ refs=json.loads((ROOT/'official_listening.json').read_text())
+ expected=sorted(refs,key=lambda tid:datetime.fromisoformat(refs[tid]['verified_at']),reverse=True)
  server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(ROOT/'dist')))
  Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}';checks=[]
  try:
@@ -50,9 +53,25 @@ async def main():
       assert await page.get_by_role('heading',name='Update',exact=True).is_visible()
       rows=page.locator('.audio-history .audio-update-row')
       dates=await rows.evaluate_all("nodes=>nodes.map(n=>n.dataset.addedDate)")
-      assert len(dates)>=3 and dates==sorted(dates,reverse=True)
+      assert len(dates)>=3 and all(dates) and dates==sorted(dates,reverse=True)
       assert await rows.first.get_by_role('link').is_visible()
       assert await page.locator('link[rel="canonical"]').get_attribute('href')=='https://djnaoyaman.github.io/premiumcuts/update/'
+     if path in ('','update/'):
+      official=page.locator('#official-listening-updates')
+      assert await official.count()==(1 if refs else 0)
+      if refs:
+       await official.scroll_into_view_if_needed()
+       assert await official.is_visible()
+       assert await official.locator('.audio-update-row, [data-added-date]').count()==0
+       official_rows=official.locator('.official-listening-row')
+       assert await official_rows.evaluate_all('nodes=>nodes.map(n=>n.dataset.officialTrackId)')==expected
+       assert await official_rows.locator('time').evaluate_all('nodes=>nodes.map(n=>n.getAttribute("datetime"))')==[refs[tid]['verified_at'] for tid in expected]
+       for tid,row in zip(expected,await official_rows.all()):
+        link=row.get_by_role('link')
+        assert await link.is_visible()
+        assert await link.get_attribute('href')==f'/premiumcuts/tracks/{tid}.html#official-listen'
+        assert 'JST' in await row.locator('time').inner_text()
+       assert await official.evaluate('(e)=>Array.from(e.querySelectorAll("h2,time,strong")).every(n=>{const b=n.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.height>0})')
      footer=page.locator('.site-updated');await footer.scroll_into_view_if_needed()
      assert await footer.is_visible()
      box=await footer.bounding_box();assert box and box['width']>0 and box['height']>0

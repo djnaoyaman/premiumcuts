@@ -1,6 +1,5 @@
 from pathlib import Path
-import json
-from html.parser import HTMLParser
+import json,re
 from datetime import datetime
 from collections import Counter
 root=Path(__file__).resolve().parents[1]
@@ -15,6 +14,14 @@ for tid,ref in refs.items():
     assert page.count(ref['url'])==1
     assert 'id="official-listen"' in page and 'サイト内再生とは別のリンク' in page
     assert f'data-play-id="{tid}"' not in page
-    for rel in ('index.html','update/index.html'):
-        assert f'/tracks/{tid}.html#official-listen' in (root/'dist'/rel).read_text()
+ordered=sorted(refs,key=lambda tid:datetime.fromisoformat(refs[tid]['verified_at']),reverse=True)
+for rel in ('index.html','update/index.html'):
+    body=(root/'dist'/rel).read_text()
+    match=re.search(r'<section[^>]*id="official-listening-updates"[^>]*>(.*?)</section>',body,re.S)
+    assert bool(match)==bool(refs),rel
+    if not refs:continue
+    section=match.group(1)
+    assert 'audio-update-row' not in section and 'data-added-date=' not in section,rel
+    rows=re.findall(r'<li class="official-listening-row" data-official-track-id="([^"]+)"><a class="audio-update-track" href="([^"]+)">.*?</a><time datetime="([^"]+)">.*?</time></li>',section,re.S)
+    assert rows==[(tid,f'/premiumcuts/tracks/{tid}.html#official-listen',refs[tid]['verified_at']) for tid in ordered],rel
 print(f'PASS {len(refs)} official external links, no additions to player, dated archive separate')

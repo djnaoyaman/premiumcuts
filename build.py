@@ -117,8 +117,8 @@ def external_listening(t):
          f'<div><a class="text-link" href="{e(ref["url"])}" target="_blank" rel="noopener noreferrer">公式配信ページを開く ↗</a></div></section>')
 def external_updates():
  if not official_listening:return ''
- ordered=sorted(official_listening,key=lambda tid:official_listening[tid]['verified_at'],reverse=True)
- rows=''.join(f'<li class="audio-update-row"><a class="audio-update-track" href="/tracks/{e(tid)}.html#official-listen"><strong>{e(track_by_id[tid]["title"])}</strong><span>{e(track_by_id[tid]["artist"])}</span></a><time datetime="{e(official_listening[tid]["verified_at"])}">{e(japanese_timestamp(official_listening[tid]["verified_at"]))}</time></li>' for tid in ordered)
+ ordered=sorted(official_listening,key=lambda tid:datetime.fromisoformat(official_listening[tid]['verified_at']),reverse=True)
+ rows=''.join(f'<li class="official-listening-row" data-official-track-id="{e(tid)}"><a class="audio-update-track" href="/tracks/{e(tid)}.html#official-listen"><strong>{e(track_by_id[tid]["title"])}</strong><span>{e(track_by_id[tid]["artist"])}</span></a><time datetime="{e(official_listening[tid]["verified_at"])}">{e(japanese_timestamp(official_listening[tid]["verified_at"]))}</time></li>' for tid in ordered)
  return f'<section class="latest-audio wrap" id="official-listening-updates"><div class="latest-audio-meta"><h2>公式配信リンクの追加</h2><span>外部配信先 · {len(ordered)}曲</span></div><ol class="latest-audio-list">{rows}</ol></section>'
 
 
