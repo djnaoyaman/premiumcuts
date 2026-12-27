@@ -14,5 +14,17 @@
     "duration": "3:24",
     "verified_at": "2026-12-27T08:02:00+09:00",
     "evidence": ["https://nyny.bandcamp.com/album/lets-go-lets-blow", "https://nyny.bandcamp.com/album/i-wanna-be-like-you-3-track-ep"]
+  },
+  "cd-12-d1-08": {
+    "url": "https://sp-m.mu-mo.net/music/2355947/",
+    "provider": "mu-mo（試聴・有料ダウンロード）",
+    "release": "WHAT A BEAUTIFUL WORLD（1971年原盤、Sony Music Direct配信版・2016年mu-mo配信）",
+    "duration": "3:01",
+    "verified_at": "2026-12-27T18:02:43+09:00",
+    "evidence": [
+      "https://sp-m.mu-mo.net/album/199083/",
+      "https://www.qobuz.com/jp-ja/album/what-a-beautiful-world-the-red-birds/bivil5r45lzyc",
+      "https://www.sonymusic.co.jp/artist/akaitori/discography/buy/MHCL-215"
+    ]
   }
 }
