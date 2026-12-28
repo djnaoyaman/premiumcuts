@@ -90,7 +90,7 @@
  async function navigate(url,push=true){const serial=++navigation;try{await refreshCatalog();const requestURL=new URL(url.href);requestURL.searchParams.set('_pcv',catalogVersion);const response=await fetch(requestURL.href,{cache:'no-store'});if(!response.ok)throw Error('page');const doc=new DOMParser().parseFromString(await response.text(),'text/html'),main=doc.querySelector('main');if(!main||serial!==navigation)return;document.querySelector('main').replaceWith(main);const header=doc.querySelector('body>header');if(header)document.querySelector('body>header').replaceWith(header);document.title=doc.title;
    for(const selector of ['meta[name="description"]','link[rel="canonical"]','meta[property^="og:"]','meta[name^="twitter:"]']){document.head.querySelectorAll(selector).forEach(n=>n.remove());doc.head.querySelectorAll(selector).forEach(n=>document.head.append(n.cloneNode(true)))}
    window.PremiumShare?.syncFromDocument(doc);
-   if(push)history.pushState(null,'',url.pathname+url.search+url.hash);initPage({fromHistory:!push});if(url.hash)document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();else window.scrollTo(0,0);
+   if(push)history.pushState(null,'',url.pathname+url.search+url.hash);initPage({fromHistory:!push});window.PremiumAnalyticsPrivacy?.view?.();if(url.hash)document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();else window.scrollTo(0,0);
   }catch(_){if(serial===navigation)location.assign(url.href)}}
  // Reading an Essentials liner folds only the panel, preserving its audio instance.
  document.addEventListener('toggle',e=>{if(e.target.matches?.('.essentials-page .essential-liner')&&e.target.open)expanded(false)},true);

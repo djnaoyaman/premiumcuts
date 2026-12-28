@@ -30,6 +30,8 @@ jobs:
           SITE_ORIGIN: https://djnaoyaman.github.io/premiumcuts
           BASE_PATH: /premiumcuts
         run: python build.py
+      - name: Verify MINA consent and SPA in isolated Chromium
+        run: python scripts/verify_mina_browser.py
       - name: Verify preview network hold before browser rendering
         run: python scripts/verify_preview_network_policy.py
       - name: Verify painted tonearm in Chromium and WebKit

@@ -96,6 +96,8 @@ def enrich(dist,origin,base_path,modified):
  s=re.sub(r'<main\b.*?</main>',f'<main id="main" class="wrap about-page">{not_found_crumb}<h1>この棚には、<br><i>見つかりませんでした。</i></h1><p>ページが移動したか、URLが間違っているようです。</p><p><a class="text-link" href="{base_path}/tracks.html">Songsから探す ↗</a></p></main>',s,flags=re.S)
  s=re.sub(r'<script type="application/ld\+json">.*?</script>','',s)
  s=re.sub(r'<title>.*?</title>','<title>ページが見つかりません | Premium Cuts Listed</title>',s)
+ # 404 must not load even the local MINA consent/event scripts.
+ s=re.sub(r'<script defer src="[^"]*/(?:mina-routes|analytics-privacy|analytics)\.js\?[^"]+"></script>','',s)
  s=re.sub(r'<link rel="canonical"[^>]*>','',s)
  s=re.sub(r'<section class="page-share".*?</section>','',s,flags=re.S) # Never share a missing URL or the copied Songs canonical.
  s=re.sub(r'<meta (?:property|name)="(?:og:title|twitter:title)"[^>]*>',lambda m:re.sub(r'content="[^"]*"','content="ページが見つかりません | Premium Cuts Listed"',m.group(0)),s)

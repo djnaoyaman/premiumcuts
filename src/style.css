@@ -239,3 +239,9 @@ body:has(#pc-player[data-playing="true"]) .essential-cut:has([aria-pressed="true
  .latest-audio-list { grid-template-columns:minmax(0,1fr); }
  .audio-history-day .audio-update-row { display:block; }
 }
+
+/* MINA consent control, outside the existing footer/player layout. */
+.mina-analytics-consent{margin:0 auto;padding:10px 4.5% 24px;max-width:1500px;font-size:12px;line-height:1.8;color:var(--blue)}
+.mina-analytics-consent button{border:1px solid currentColor;border-radius:3px;background:transparent;color:inherit;padding:6px 10px;font:inherit;cursor:pointer}
+.mina-analytics-consent button:disabled{opacity:.55;cursor:default}
+.mina-analytics-consent div{margin-top:8px;max-width:740px}

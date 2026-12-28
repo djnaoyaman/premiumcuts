@@ -10,7 +10,7 @@ from verify_essentials_experience_browser import MOCK
 from playwright.async_api import async_playwright
 async def verify_disc_tap(page,context):
  # Real hit testing + central transport + GA hooks, with only the provider mocked.
- await page.evaluate("""window.__tapEvents=[];window.gtag=(...args)=>__tapEvents.push(args);
+ await page.evaluate("""window.__tapEvents=[];window.PremiumAnalyticsPrivacy={send:(name,fields)=>__tapEvents.push(['event',name,fields])};
  window.__testTime=72;PremiumPlayer.play('cd-03-d1-21','all');__provider.onStateChange({data:1});
  document.getElementById('pc-seek').value=72;PremiumFullscreenArt.sync();__audioCalls.length=0;__tapEvents.length=0""")
  hit=page.locator('#pc-art-toggle');await hit.scroll_into_view_if_needed()
