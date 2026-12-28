@@ -78,5 +78,30 @@
       "https://sp-m.mu-mo.net/music/5479976/"
     ],
     "youtube_verified_at": "2026-12-28T18:39:00+09:00"
+  },
+  "cd-03-d1-10": {
+    "url": "https://www.youtube.com/watch?v=n-mMKmdb6ik",
+    "provider": "Assagai / recordJet（YouTube公式）",
+    "release": "Assagai（1971年Vertigo 6360 030・2014年リマスター）",
+    "duration": "3:35",
+    "verified_at": "2026-12-29T08:01:03+09:00",
+    "evidence": [
+      "https://music.apple.com/us/album/assagai-remastered/945356542",
+      "https://music.apple.com/ng/song/telephone-girl-remastered/945356545",
+      "https://www.forcedexposure.com/Catalog/assagai-assagai-cd/PT.8027CD.html"
+    ],
+    "youtube_verified_at": "2026-12-29T08:01:03+09:00"
+  },
+  "cd-12-d1-21": {
+    "url": "https://www.youtube.com/watch?v=hGdIsfqMTLI",
+    "provider": "Essential Media Group / The Orchard Enterprises（YouTube公式）",
+    "release": "1976年Columbia 3-10292／We’re Gonna Make It - The Complete Recordings（2011年・通常版）",
+    "duration": "2:39",
+    "verified_at": "2026-12-29T08:01:03+09:00",
+    "evidence": [
+      "https://hiptankrecords.com/?pid=172842595",
+      "https://sonicwax.io/products/philly-devotions-were-gonna-make-it-the-complete-recordings-lp-album-ltd-red-mint-m"
+    ],
+    "youtube_verified_at": "2026-12-29T08:01:03+09:00"
   }
 }
