@@ -19,7 +19,10 @@ def probes(root,rendered):
     assert len(ids)==len(set(ids))==675
     paths=['index.html','sitemap.xml','about.html','catalog-public.json','mina-routes.js','player.html','app.js','analytics-privacy.js','robots.txt','favicon.svg','features/essentials.html','my-spin.html','social-card-manifest.json']
     paths+=['tracks/'+ids[i]+'.html' for i in (0,len(ids)//2,-1)]
-    if rendered:paths+=['og.png','social-card-report.json']
+    if rendered:
+        paths+=['og.png','social-card-report.json','social-versions.json','update/index.html']
+        paths+=['tracks/'+k+'.html' for k in json.loads(Path('official_listening.json').read_text())]
+        paths+=list(json.loads((root/'social-versions.json').read_text())['images'])
     return {p:digest(root/p) for p in paths}
 def live(samples,retries):
     def verify(path):
@@ -34,7 +37,7 @@ def live(samples,retries):
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             pending=[p for p,ok in zip(pending,pool.map(verify,pending)) if not ok]
         if not pending:return
-        print('Pending:',pending,flush=True)
+        print('Pending:',len(pending),pending[:10],flush=True)
     raise RuntimeError('Deployment does not match release')
 
 def retain(old,new):
@@ -50,6 +53,32 @@ def compare(prev,dist,level):
     assert urls(prev)<=urls(dist)
     for p in ('robots.txt','analytics.js','analytics-privacy.js'):
         assert a[p]==b[p],p
+    from collections import Counter
+    from risk import broken_css,local
+    from urllib.parse import urljoin,urlsplit,unquote
+    def links(root,paths):
+        marks={}
+        refs=Counter()
+        for p in paths:
+            if p.endswith('.css'):
+                for dest,count in broken_css((root/p).read_text(),p,site,paths).items():
+                    refs[p,dest,'']+=count
+            if not p.endswith('.html'):continue
+            page=Page((root/p).read_text())
+            marks[p]=page.marks
+            for dest,count in page.missing(p,site,paths).items():
+                refs[p,dest,'']+=count
+            for raw in page.anchors:
+                url=urljoin(urljoin(urljoin(site,p),page.base),raw)
+                dest=local(url,site)
+                if dest is None:continue
+                if dest not in paths and dest+'/index.html' in paths:dest+='/index.html'
+                tag=unquote(urlsplit(url).fragment.split(':~:',1)[0])
+                if tag and tag.lower()!='top' and dest.endswith('.html'):
+                    refs[p,dest,tag]+=1
+        return Counter({k:v for k,v in refs.items() if not k[2] or k[2] not in marks.get(k[1],set())})
+    broken=links(dist,b)-links(prev,a)
+    assert not broken,broken.most_common(10)
     for p in b:
         if not p.endswith('.html') or a.get(p)==b[p]:continue
         now=Page((dist/p).read_text())
@@ -89,11 +118,21 @@ if sys.argv[1]=='guard':
     commands=cfg['build_commands']
     run(commands[0],prior)
     previous=prior/'dist'
+    import social
+    prior_cards=social.baseline(previous)
     live(probes(previous,False),3)
     for cmd in (commands if level==4 else commands[:1]):run(cmd,Path.cwd())
-    current_cards={x['image'] for x in json.loads(Path('dist/social-card-manifest.json').read_text())['pages']}
-    for card in json.loads((previous/'social-card-manifest.json').read_text())['pages']:
-        assert card['image'] in current_cards,card['image']
+    draft=social.index(json.loads(Path('dist/social-card-manifest.json').read_bytes()))
+    assert prior_cards[0].keys()<=draft.keys(), 'Missing successor page'
+    # The native build renders and enforces every immutable URL at every level.
+    # At L4 also independently render, bind and compare every final byte.
+    if level==4:
+        current_cards=social.finalize(Path('dist'),prior_cards)
+        for card in prior_cards[0].values():
+            assert card['image'] in current_cards,card['image']
+        run(['python','scripts/verify_metadata.py'],Path.cwd())
+    else:
+        run(['python','scripts/verify_metadata.py','--structure-only'],Path.cwd())
     compare(previous,Path('dist'),level)
     if level>=2:
         from PIL import Image
