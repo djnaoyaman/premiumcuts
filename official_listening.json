@@ -49,5 +49,18 @@
       "https://music.amazon.co.jp/albums/B07SCP9YKF",
       "https://www.sophydepuertorico.com/discograf%C3%ADa"
     ]
+  },
+  "cd-09-d1-01": {
+    "url": "https://sp-m.mu-mo.net/music/5479976/",
+    "provider": "mu-mo（試聴・有料ダウンロード）",
+    "release": "1966年Columbia 4-43566 B面（当時2:13）／Another Autumn（2017年Columbia公式配信、第8曲2:14）",
+    "duration": "2:14",
+    "verified_at": "2026-12-28T18:02:09+09:00",
+    "evidence": [
+      "https://dessinee.jp/ddblog/dessineeshop-blog/0207.html",
+      "https://sundazed.com/ranny-sinclair-another-autumn-cd.aspx",
+      "https://music.amazon.co.jp/albums/B08511L16B",
+      "https://www.sonymusic.co.jp/artist/CompilationInt/discography/buy/SICP-31221"
+    ]
   }
 }
