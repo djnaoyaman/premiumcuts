@@ -12,8 +12,14 @@ permissions:
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
+env:
+  PYTHONHASHSEED: "137"
+  TZ: UTC
 jobs:
   build:
+    outputs:
+      digest: ${{ steps.fingerprint.outputs.digest }}
+      core: ${{ steps.core.outputs.digest }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +36,9 @@ jobs:
           SITE_ORIGIN: https://djnaoyaman.github.io/premiumcuts
           BASE_PATH: /premiumcuts
         run: python build.py
+      - name: Fingerprint pre-render files
+        id: core
+        run: python .github/mina/release.py core
       - name: Verify MINA consent and SPA in isolated Chromium
         run: python scripts/verify_mina_browser.py
       - name: Verify preview network hold before browser rendering
@@ -140,18 +149,151 @@ jobs:
             dist/social-card-manifest.json
             dist/social-card-report.json
           retention-days: 7
+      - name: Record exact upload
+        id: fingerprint
+        run: python .github/mina/release.py actual
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mina-delivery
+          path: |
+            ${{ runner.temp }}/mina-live.json
+            ${{ runner.temp }}/native.json
+            ${{ runner.temp }}/core.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         with:
           path: dist
+  integrity:
+    name: Independent release build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    timeout-minutes: 75
+    outputs:
+      digest: ${{ steps.independent.outputs.digest }}
+      level: ${{ steps.risk.outputs.level }}
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: production
+        name: Resolve last deployed SHA and verify PR parents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/mina/production.py
+      - id: risk
+        env:
+          BASE_SHA: ${{ steps.production.outputs.base }}
+        run: python .github/mina/risk.py --base "$BASE_SHA"
+      - if: steps.risk.outputs.level == '4'
+        run: python .github/mina/test_risk.py
+      - run: python -m pip install Pillow
+      - if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium webkit
+      - name: Verify live catalog and independently build original sources
+        id: independent
+        env:
+          BASE_SHA: ${{ steps.production.outputs.base }}
+          LEVEL: ${{ steps.risk.outputs.level }}
+          SITE_ORIGIN: https://djnaoyaman.github.io/premiumcuts
+          BASE_PATH: /premiumcuts
+        run: python .github/mina/release.py guard
+      - name: Check interactive player and consent on both engines
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        run: |
+          python scripts/verify_mina_browser.py
+          python scripts/verify_tonearm_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mina-risk
+          path: |
+            ${{ runner.temp }}/mina-risk.json
+            ${{ runner.temp }}/independent.json
+          retention-days: 14
+  contract:
+    name: MINA publication contract
+    if: always()
+    needs: [build, integrity]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success' && needs.integrity.result == 'success'
+        with:
+          pattern: mina-*
+          merge-multiple: true
+      - name: List differing release files
+        if: needs.build.result == 'success' && needs.integrity.result == 'success'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          kind = 'native' if json.loads(Path('mina-risk.json').read_text())['level']==4 else 'core'
+          a,b=[json.loads(Path(k+'.json').read_text()) for k in (kind,'independent')]
+          diff=sorted(k for k in a.keys()|b.keys() if a.get(k)!=b.get(k))
+          print('Output file differences:',len(diff),diff[:50],flush=True)
+          if diff: raise SystemExit(1)
+          PY
+      - name: Require successful QA, valid level and matching release bytes
+        env:
+          NATIVE: ${{ needs.build.result }}
+          SECOND: ${{ needs.integrity.result }}
+          LEVEL: ${{ needs.integrity.outputs.level }}
+          FIRST_DIGEST: ${{ needs.integrity.outputs.level == '4' && needs.build.outputs.digest || needs.build.outputs.core }}
+          SECOND_DIGEST: ${{ needs.integrity.outputs.digest }}
+          PUBLISH: 'true'
+        run: |
+          test "$NATIVE" = success && test "$SECOND" = success || exit 1
+          [[ "$LEVEL" =~ ^[1-4]$ && "$SECOND_DIGEST" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          if [[ "$PUBLISH" == true || "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            test "$FIRST_DIGEST" = "$SECOND_DIGEST" || exit 1
+          else
+            test "$PUBLISH" = false || exit 1
+          fi
+          echo "MINA L$LEVEL verified output $SECOND_DIGEST"
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, contract]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Reject superseded release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify-public:
+    name: Compare public files after push
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mina-delivery
+          path: ${{ runner.temp }}
+      - run: python3 .github/mina/release.py live

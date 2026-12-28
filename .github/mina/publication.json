@@ -1,0 +1,39 @@
+{
+  "site_url": "https://djnaoyaman.github.io/premiumcuts/",
+  "source_mode": "generated",
+  "public_root": ".",
+  "analytics_mode": "consent",
+  "catalog": "selection.tsv",
+  "authority": "selection.tsv and cd_catalog.json are the original fixed track sources, with baselines/ protecting order and identity. Authored listening, editorial, feature and Spinout data and src/ govern the rest. dist/ is not committed. Compare two independent builds to the Pages upload and the previous release to live files.",
+  "source": [
+    "build.py",
+    "share_metadata.py",
+    "update_dates.py",
+    "scripts/render_social_cards.py",
+    "selection.tsv",
+    "cd_catalog.json",
+    "src/analytics.js",
+    "src/analytics-privacy.js"
+  ],
+  "exclude": [
+    "scripts",
+    "tests",
+    "docs",
+    "baselines"
+  ],
+  "build_commands": [
+    [
+      "python",
+      "build.py"
+    ],
+    [
+      "python",
+      "scripts/render_social_cards.py",
+      "--sample"
+    ],
+    [
+      "python",
+      "scripts/render_social_cards.py"
+    ]
+  ]
+}
