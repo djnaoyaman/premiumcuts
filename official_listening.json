@@ -26,5 +26,28 @@
       "https://www.qobuz.com/jp-ja/album/what-a-beautiful-world-the-red-birds/bivil5r45lzyc",
       "https://www.sonymusic.co.jp/artist/akaitori/discography/buy/MHCL-215"
     ]
+  },
+  "cd-14-d1-25": {
+    "url": "https://s.awa.fm/track/db987e90353ccc73f542",
+    "provider": "AWA（国内配信）",
+    "release": "1979年Invitationシングル VIH-1038 B面／THE BIRTH OF A DRAGON +4（2006年公式デジタルリマスター）",
+    "duration": "5:15",
+    "verified_at": "2026-12-28T12:04:26+09:00",
+    "evidence": [
+      "https://www.jvcmusic.co.jp/-/Discography/A006531/VICL-61907.html",
+      "https://s.awa.fm/album/21c67a1147303abe6097"
+    ]
+  },
+  "cd-03-d1-04": {
+    "url": "https://sp-m.mu-mo.net/music/4872991/",
+    "provider": "mu-mo（試聴・有料ダウンロード）",
+    "release": "Te Retó（Tico LP-1222、本人公式ディスコグラフィー1971年／配信℗1970 Craft Recordings、原盤B1）",
+    "duration": "2:28",
+    "verified_at": "2026-12-28T12:04:27+09:00",
+    "evidence": [
+      "https://sp-m.mu-mo.net/album/463810/",
+      "https://music.amazon.co.jp/albums/B07SCP9YKF",
+      "https://www.sophydepuertorico.com/discograf%C3%ADa"
+    ]
   }
 }
