@@ -110,16 +110,19 @@ assert len({x['url'] for x in official_listening.values()})==len(official_listen
 def external_listening(t):
  ref=official_listening.get(t['id'])
  if not ref:return ''
+ youtube=ref['url'].startswith('https://www.youtube.com/watch?v=')
+ link_label='YouTubeで聴く' if youtube else '公式配信ページを開く'
  return (f'<section class="song-editorial pc-listen-card" id="official-listen" aria-label="公式配信先">'
          f'<div><span class="eyebrow">OFFICIAL LISTENING LINK</span><h2>公式配信先</h2>'
          f'<p>{e(ref["provider"])} · {e(ref["release"])} · {e(ref["duration"])}</p>'
          f'<p>外部の公式楽曲ページへ移動します。サイト内再生とは別のリンクです。</p></div>'
-         f'<div><a class="text-link" href="{e(ref["url"])}" target="_blank" rel="noopener noreferrer">公式配信ページを開く ↗</a></div></section>')
+         f'<div><a class="text-link" href="{e(ref["url"])}" target="_blank" rel="noopener noreferrer">{e(link_label)} ↗</a></div></section>')
 def external_updates():
  if not official_listening:return ''
  ordered=sorted(official_listening,key=lambda tid:datetime.fromisoformat(official_listening[tid]['verified_at']),reverse=True)
  rows=''.join(f'<li class="official-listening-row" data-official-track-id="{e(tid)}"><a class="audio-update-track" href="/tracks/{e(tid)}.html#official-listen"><strong>{e(track_by_id[tid]["title"])}</strong><span>{e(track_by_id[tid]["artist"])}</span></a><time datetime="{e(official_listening[tid]["verified_at"])}">{e(japanese_timestamp(official_listening[tid]["verified_at"]))}</time></li>' for tid in ordered)
- return f'<section class="latest-audio wrap" id="official-listening-updates"><div class="latest-audio-meta"><h2>公式配信リンクの追加</h2><span>外部配信先 · {len(ordered)}曲</span></div><ol class="latest-audio-list">{rows}</ol></section>'
+ youtube_count=sum(official_listening[tid]["url"].startswith("https://www.youtube.com/watch?v=") for tid in ordered)
+ return f'<section class="latest-audio wrap" id="official-listening-updates"><div class="latest-audio-meta"><h2>公式視聴リンクの追加</h2><span>YouTube · {youtube_count}曲 / その他 · {len(ordered)-youtube_count}曲</span></div><ol class="latest-audio-list">{rows}</ol></section>'
 
 
 # Current, dated audio additions only. A verified historical date belongs to
