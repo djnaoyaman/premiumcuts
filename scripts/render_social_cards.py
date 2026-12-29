@@ -36,6 +36,18 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+async def stable_capture(capture, page):
+    previous = await capture()
+    for _ in range(4):
+        current = await capture()
+        if current == previous:
+            return current
+        print('Unsettled PNG',page,hashlib.sha256(previous).hexdigest(),
+              hashlib.sha256(current).hexdigest(),flush=True)
+        previous = current
+    raise RuntimeError('No two successive captures agree: ' + page)
+
+
 async def render():
     manifest = json.loads((DIST / 'social-card-manifest.json').read_text())
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(DIST)))
@@ -43,10 +55,12 @@ async def render():
     origin = f'http://127.0.0.1:{server.server_port}'
     cards = manifest['pages']
     sample = '--sample' in sys.argv
-    if sample:
-        selected = {'index.html','tracks.html','features/essentials.html','my-spin.html','about.html','tracks/001-a-01.html','tracks/cd-10-d1-15.html','volumes/001.html','all-tracks.html'}
-        cards = [c for c in cards if c['page'] in selected]
-        assert len(cards) == len(selected)
+    # Exercise the same first navigations in each fresh browser. Do not let the
+    # full run and the review run differ in the order their font cache warms up.
+    selected = {'index.html','tracks.html','features/essentials.html','my-spin.html','about.html','tracks/001-a-01.html','tracks/cd-10-d1-15.html','volumes/001.html','all-tracks.html'}
+    review = [c for c in cards if c['page'] in selected]
+    assert len(review) == len(selected)
+    cards = review if sample else review + [c for c in cards if c['page'] not in selected]
     results = []
     completed = 0
     try:
@@ -178,7 +192,22 @@ async def render():
                     assert heading_inside, (card['page'], 'Heading text outside social image', heading_geometry)
                     image = DIST / card['image']
                     image.parent.mkdir(parents=True, exist_ok=True)
-                    await page.screenshot(path=str(image), clip={'x': 0, 'y': top, 'width': WIDTH, 'height': HEIGHT}, animations='disabled')
+                    clip = {'x': 0, 'y': top, 'width': WIDTH, 'height': HEIGHT}
+                    if card['page'] in selected or card['page'] == '404.html':
+                        # Font probes and hiding later sections can schedule further
+                        # layout and painting. Require two complete, identical frames.
+                        async def capture():
+                            await page.evaluate('''async () => {
+                                document.body.getBoundingClientRect();
+                                await document.fonts.ready;
+                                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                            }''')
+                            return await page.screenshot(clip=clip, animations='disabled')
+                        data = await stable_capture(capture, card['page'])
+                        image.write_bytes(data)
+                        print('Stable PNG',card['page'],hashlib.sha256(data).hexdigest(),flush=True)
+                    else:
+                        await page.screenshot(path=str(image), clip=clip, animations='disabled')
                     styles = await page.locator('main h1').evaluate('''e => {
                       const s=getComputedStyle(e), b=getComputedStyle(document.body);
                       return {fontFamily:s.fontFamily,fontSize:s.fontSize,fontStyle:s.fontStyle,

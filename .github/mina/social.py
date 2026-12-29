@@ -111,7 +111,10 @@ def finalize(root, prior):
     cards = index(report)
     assert old.keys() <= cards.keys(), 'Missing successor page'
     for page, row in index(sample).items():
-        assert row == cards[page], page
+        assert row == cards[page], (page, {
+            key:(row.get(key),cards[page].get(key))
+            for key in row.keys() | cards[page].keys() if row.get(key) != cards[page].get(key)
+        })
     for page, item in index(manifest).items():
         r = cards[page]
         assert item['image'] == r['image']
