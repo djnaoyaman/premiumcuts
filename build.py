@@ -101,28 +101,20 @@ for a in research['articles']:
 # Explicit recording sources supplied after the editorial research pass.
 audio_sources=json.loads((P/'audio_sources.json').read_text())
 players.update(audio_sources)
-# Separate official external music pages from the existing in-site player.
+# Official discovery provenance is not a second playback product. Only sources
+# with matching, verified official YouTube player metadata enter the existing player.
 official_listening=json.loads((P/'official_listening.json').read_text())
 assert set(official_listening)<=set(track_by_id)
-assert all(tid not in players and not articles.get(tid,{}).get('reference_audio') for tid in official_listening)
 assert all(x['url'].startswith('https://') and x['duration'] and x['verified_at'] and x['evidence'] for x in official_listening.values())
 assert len({x['url'] for x in official_listening.values()})==len(official_listening)
-def external_listening(t):
- ref=official_listening.get(t['id'])
- if not ref:return ''
- youtube=ref['url'].startswith('https://www.youtube.com/watch?v=')
- link_label='YouTubeで聴く' if youtube else '公式配信ページを開く'
- return (f'<section class="song-editorial pc-listen-card" id="official-listen" aria-label="公式配信先">'
-         f'<div><span class="eyebrow">OFFICIAL LISTENING LINK</span><h2>公式配信先</h2>'
-         f'<p>{e(ref["provider"])} · {e(ref["release"])} · {e(ref["duration"])}</p>'
-         f'<p>外部の公式楽曲ページへ移動します。サイト内再生とは別のリンクです。</p></div>'
-         f'<div><a class="text-link" href="{e(ref["url"])}" target="_blank" rel="noopener noreferrer">{e(link_label)} ↗</a></div></section>')
-def external_updates():
- if not official_listening:return ''
- ordered=sorted(official_listening,key=lambda tid:datetime.fromisoformat(official_listening[tid]['verified_at']),reverse=True)
- rows=''.join(f'<li class="official-listening-row" data-official-track-id="{e(tid)}"><a class="audio-update-track" href="/tracks/{e(tid)}.html#official-listen"><strong>{e(track_by_id[tid]["title"])}</strong><span>{e(track_by_id[tid]["artist"])}</span></a><time datetime="{e(official_listening[tid]["verified_at"])}">{e(japanese_timestamp(official_listening[tid]["verified_at"]))}</time></li>' for tid in ordered)
- youtube_count=sum(official_listening[tid]["url"].startswith("https://www.youtube.com/watch?v=") for tid in ordered)
- return f'<section class="latest-audio wrap" id="official-listening-updates"><div class="latest-audio-meta"><h2>公式視聴リンクの追加</h2><span>YouTube · {youtube_count}曲 / その他 · {len(ordered)-youtube_count}曲</span></div><ol class="latest-audio-list">{rows}</ol></section>'
+for tid,ref in official_listening.items():
+ if ref['url'].startswith('https://www.youtube.com/watch?v='):
+  meta=ref.get('youtube_embed_metadata',{})
+  assert meta.get('playable_in_embed') is True and meta.get('available_in_japan') is True and meta.get('playability')=='OK' and meta.get('oembed_http')==200
+  assert players.get(tid,{}).get('url')==ref['url'] and players[tid]['id']==ref['url'].split('v=')[-1]
+ else:
+  # Unverified external shop/preview references are retained as research only.
+  assert tid not in players
 
 
 # Current, dated audio additions only. A verified historical date belongs to
@@ -249,11 +241,11 @@ def row(t):
  play=f'<button type="button" class="pc-inline-play" data-play-id="{t["id"]}" data-play-scope="volume:{t["volume"]}" aria-label="{e(t["title"])}を再生">▶</button>' if t['id'] in players else ''
  return f'''<li class="track-row" data-id="{t['id']}"><span class="track-pos">{position_label(t)}</span><a class="track-main" href="/tracks/{t['id']}.html"><strong>{e(t['title'])}</strong><span>{e(t['artist'])}</span>{badge}</a>{feature_badges(t)}{play}<a class="row-arrow" href="/tracks/{t['id']}.html" aria-label="{e(t['title'])}の詳細">↗</a></li>'''
 N=len(tracks)
-home=head('Premium Cuts Listed — World Wide Music.','Masanori SuzukiのPremium Cuts。その収録曲だけを、作品と曲順からたどる音楽アーカイブ。')+'<body id="top">'+header('volumes')+f'''<main id="main"><section class="hero wrap"><div class="hero-top"><span class="eyebrow">THE PREMIUM CUTS ARCHIVE</span><span class="eyebrow">JAZZ, BRASIL, FRENCH & MANY MORE</span></div><div class="hero-content hero-type"><h1><span>Premium Cuts</span><i>Listed.</i></h1><div class="hero-type-footer"><p class="hero-jp">音楽の世界は広かった。<br><span lang="en">World Wide Music.</span></p><div><p class="hero-copy">鈴木雅尭の「Premium Cuts」で出会った音楽を。<br>作品を開き、曲順をたどり、好きな一曲を見つける。</p><a class="round-link" href="#collection">レコード棚をのぞく <span>↓</span></a></div></div></div><div class="hero-bottom"><span class="hero-credits"><span>MIXED BY MASANORI SUZUKI</span><span>EDIT BY DJ NAOYAMAN ( NAOYA MIYAZAKI )</span></span><span>07 TAPES + 15 MIX CDS &nbsp; / &nbsp; {N} ENTRIES</span></div></section>{latest_audio_notice()}{external_updates()}<section class="collection wrap" id="collection"><div class="section-heading"><div><span class="eyebrow">LA COLLECTION</span><h2>テープから、<i>ひらく。</i></h2></div><p>カセットとMIX CD。<br>番号が同じでも、別々の作品として。</p></div><div class="collection-label">MIX TAPES / 001—007</div><div class="volume-grid">'''+''.join(tile(v) for v in tape_volumes)+'''</div><div class="section-heading cd-section-heading"><div><span class="eyebrow">LES MIX CDS / #00—#14</span><h2>CDから、<i>ひらく。</i></h2></div><p>カセットとは異なる15タイトル。<br>ディスクごとの曲順で。</p></div><div class="volume-grid">'''+''.join(tile(v) for v in cd_volumes)+f'''</div><a class="index-card songs-index" href="/all-tracks.html"><span class="eyebrow">INDEX DES MORCEAUX</span><strong>すべての曲を<br><i>ひとつの棚に。</i></strong><span class="index-number">{N+len(myspin)}<small>曲目</small></span><span class="index-bottom">曲名・アーティストから探す <b>↗</b></span></a></section><section class="essentials-teaser wrap"><div><span class="eyebrow">FEATURE 01 / SELECTED BY DJ NAOYAMAN</span><h2>Premium Cuts<br><i>Essentials.</i></h2><p>Premium Cutsへの入口に。<br>DJ Naoyamanが選んだ、決定版のセレクション。</p><a class="text-link" href="/features/essentials.html">特集をひらく ↗</a></div><a class="essentials-summary" href="/features/essentials.html" aria-label="Premium Cuts Essentials 特集へ"><span>{essential_count} ESSENTIAL RECORDINGS ↗</span></a></section><section class="about-strip wrap"><span class="star" aria-hidden="true"><svg class="asterisk-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3v58M3 32h58M11.5 11.5l41 41M11.5 52.5l41-41" fill="none" stroke="currentColor" stroke-width="3"/></svg></span><div><span class="eyebrow">À PROPOS</span><h2>もう一度、聴きたくて。</h2><p>この棚に並ぶのは「Premium Cuts」の収録曲だけ。<br>まずは曲目と曲順を。音楽の背景や映像は、一曲ずつ大切に。</p><a class="text-link" href="/about.html">このアーカイブについて ↗</a></div></section></main>'''+footer()+'</body></html>'
+home=head('Premium Cuts Listed — World Wide Music.','Masanori SuzukiのPremium Cuts。その収録曲だけを、作品と曲順からたどる音楽アーカイブ。')+'<body id="top">'+header('volumes')+f'''<main id="main"><section class="hero wrap"><div class="hero-top"><span class="eyebrow">THE PREMIUM CUTS ARCHIVE</span><span class="eyebrow">JAZZ, BRASIL, FRENCH & MANY MORE</span></div><div class="hero-content hero-type"><h1><span>Premium Cuts</span><i>Listed.</i></h1><div class="hero-type-footer"><p class="hero-jp">音楽の世界は広かった。<br><span lang="en">World Wide Music.</span></p><div><p class="hero-copy">鈴木雅尭の「Premium Cuts」で出会った音楽を。<br>作品を開き、曲順をたどり、好きな一曲を見つける。</p><a class="round-link" href="#collection">レコード棚をのぞく <span>↓</span></a></div></div></div><div class="hero-bottom"><span class="hero-credits"><span>MIXED BY MASANORI SUZUKI</span><span>EDIT BY DJ NAOYAMAN ( NAOYA MIYAZAKI )</span></span><span>07 TAPES + 15 MIX CDS &nbsp; / &nbsp; {N} ENTRIES</span></div></section>{latest_audio_notice()}<section class="collection wrap" id="collection"><div class="section-heading"><div><span class="eyebrow">LA COLLECTION</span><h2>テープから、<i>ひらく。</i></h2></div><p>カセットとMIX CD。<br>番号が同じでも、別々の作品として。</p></div><div class="collection-label">MIX TAPES / 001—007</div><div class="volume-grid">'''+''.join(tile(v) for v in tape_volumes)+'''</div><div class="section-heading cd-section-heading"><div><span class="eyebrow">LES MIX CDS / #00—#14</span><h2>CDから、<i>ひらく。</i></h2></div><p>カセットとは異なる15タイトル。<br>ディスクごとの曲順で。</p></div><div class="volume-grid">'''+''.join(tile(v) for v in cd_volumes)+f'''</div><a class="index-card songs-index" href="/all-tracks.html"><span class="eyebrow">INDEX DES MORCEAUX</span><strong>すべての曲を<br><i>ひとつの棚に。</i></strong><span class="index-number">{N+len(myspin)}<small>曲目</small></span><span class="index-bottom">曲名・アーティストから探す <b>↗</b></span></a></section><section class="essentials-teaser wrap"><div><span class="eyebrow">FEATURE 01 / SELECTED BY DJ NAOYAMAN</span><h2>Premium Cuts<br><i>Essentials.</i></h2><p>Premium Cutsへの入口に。<br>DJ Naoyamanが選んだ、決定版のセレクション。</p><a class="text-link" href="/features/essentials.html">特集をひらく ↗</a></div><a class="essentials-summary" href="/features/essentials.html" aria-label="Premium Cuts Essentials 特集へ"><span>{essential_count} ESSENTIAL RECORDINGS ↗</span></a></section><section class="about-strip wrap"><span class="star" aria-hidden="true"><svg class="asterisk-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 3v58M3 32h58M11.5 11.5l41 41M11.5 52.5l41-41" fill="none" stroke="currentColor" stroke-width="3"/></svg></span><div><span class="eyebrow">À PROPOS</span><h2>もう一度、聴きたくて。</h2><p>この棚に並ぶのは「Premium Cuts」の収録曲だけ。<br>まずは曲目と曲順を。音楽の背景や映像は、一曲ずつ大切に。</p><a class="text-link" href="/about.html">このアーカイブについて ↗</a></div></section></main>'''+footer()+'</body></html>'
 (D/'index.html').write_text(home)
 update_page_folder=D/'update'
 update_page_folder.mkdir(exist_ok=True)
-update_page=head('Update | Premium Cuts Listed','Premium Cuts Listedに追加した音源を、追加日が新しい順にたどる履歴。','/update/')+'<body id="top">'+header()+f'''<main id="main" class="wrap audio-history"><h1>Update</h1><p class="audio-history-lead">追加日を確認できた音源を、新しい順に掲載しています。日付は日本時間です。</p><p class="audio-history-count">掲載 {len(dated_audio)} 曲</p>{audio_history_sections()}{external_updates()}<p class="audio-history-return"><a class="text-link" href="/#latest-audio">トップの最新3曲へ</a></p></main>'''+footer()+'</body></html>'
+update_page=head('Update | Premium Cuts Listed','Premium Cuts Listedに追加した音源を、追加日が新しい順にたどる履歴。','/update/')+'<body id="top">'+header()+f'''<main id="main" class="wrap audio-history"><h1>Update</h1><p class="audio-history-lead">追加日を確認できた音源を、新しい順に掲載しています。日付は日本時間です。</p><p class="audio-history-count">掲載 {len(dated_audio)} 曲</p>{audio_history_sections()}<p class="audio-history-return"><a class="text-link" href="/#latest-audio">トップの最新3曲へ</a></p></main>'''+footer()+'</body></html>'
 (update_page_folder/'index.html').write_text(update_page)
 
 for v in tape_volumes:
@@ -327,8 +319,6 @@ for t in tracks:
  if t['id'] in players or articles.get(t['id'],{}).get('reference_audio'):
   page=page.replace('<section class="song-info">',player(t)+'<section class="song-info">',1)
   page=page.replace(artist+marker+feature_badges(t)+'</div>',artist+marker+feature_badges(t)+'<p><a class="text-link" href="#listen">▶ この曲を聴く</a></p></div>',1)
- if t["id"] in official_listening:
-  page=page.replace('<section class="song-info">',external_listening(t)+'<section class="song-info">',1)
  page+=editorial(t)
  page+=f'<div class="song-source"><a class="text-link" href="/volumes/{t["volume"]}.html">この作品のトラックリストを見る ↗</a></div><nav class="song-pagination" aria-label="前後の曲">'
  if pos>0:
