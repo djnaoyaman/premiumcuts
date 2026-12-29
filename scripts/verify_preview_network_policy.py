@@ -27,6 +27,16 @@ class PreviewPolicy(unittest.TestCase):
   # Later route.fetch is only registered for the two font hosts, not a provider.
   font_routes=[ast.literal_eval(n.args[0]) for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='route' and len(n.args)>1 and isinstance(n.args[1],ast.Name) and n.args[1].id=='font_route']
   self.assertEqual(set(font_routes),{'https://fonts.googleapis.com/**','https://fonts.gstatic.com/**'})
+ def test_repeat_capture_must_converge(self):
+  import asyncio
+  from render_social_cards import stable_capture
+  async def check(frames):
+   it=iter(frames)
+   async def shot():return next(it)
+   return await stable_capture(shot,'about.html')
+  self.assertEqual(asyncio.run(check([b'a',b'b',b'b'])),b'b')
+  with self.assertRaises(RuntimeError):
+   asyncio.run(check([b'a',b'b',b'a',b'b',b'a']))
  def test_full_renderer_and_image_gate_remain(self):
   workflow=(ROOT/'.github/workflows/pages.yml').read_text()
   self.assertIn('run: python scripts/render_social_cards.py\n',workflow)
