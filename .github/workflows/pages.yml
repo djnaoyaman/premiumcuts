@@ -28,8 +28,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install Pillow playwright==1.62.0
-      - run: python -m playwright install --with-deps chromium webkit
+      - run: python -m pip install Pillow==13.0.0 playwright==1.62.0
+      - name: Prepare pinned Playwright 1.62.0 on Ubuntu 24.04
+        run: bash .github/mina/prepare-browser.sh
       - uses: actions/configure-pages@v5
       - name: Build static archive
         env:
@@ -40,10 +41,12 @@ jobs:
         id: core
         run: python .github/mina/release.py core
       - name: Verify MINA consent and SPA in isolated Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_mina_browser.py
       - name: Verify preview network hold before browser rendering
         run: python scripts/verify_preview_network_policy.py
       - name: Verify painted tonearm in Chromium and WebKit
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_tonearm_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -54,6 +57,7 @@ jobs:
       - name: Render representative social previews
         env:
           BASE_PATH: /premiumcuts
+        shell: bash .github/mina/browser.sh render {0}
         run: python scripts/render_social_cards.py --sample
       - uses: actions/upload-artifact@v4
         with:
@@ -66,6 +70,7 @@ jobs:
         if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         env:
           BASE_PATH: /premiumcuts
+        shell: bash .github/mina/browser.sh render {0}
         run: python scripts/render_social_cards.py
       - name: Preserve published PNGs and bind page metadata to rendered bytes
         if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -95,8 +100,10 @@ jobs:
           node --test scripts/verify_share.cjs
           node --test scripts/verify_share_navigation.cjs
       - name: Verify painted update dates in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_update_dates_browser.py
       - name: Check compact profile in browser
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_compact_profile_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -107,6 +114,7 @@ jobs:
             qa/compact-profile/
           retention-days: 7
       - name: Verify fullscreen ART in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_fullscreen_art_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -115,20 +123,28 @@ jobs:
           path: qa/fullscreen-art/
           retention-days: 7
       - name: Verify homepage intro in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_home_intro_browser.py
       - name: Verify Songs control in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_back_to_top_browser.py
       - name: Verify Spinout navigation in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_spinout_browser.py
       - name: Verify Essentials experience in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_essentials_experience_browser.py
       - name: Verify Premium hint in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_premium_hint_browser.py
       - name: Verify About reveal in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_about_reveal_browser.py
       - name: Verify One Note Samba feature in Chromium
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_one_note_samba_browser.py
       - name: Verify page sharing in Chromium, offline APIs
+        shell: bash .github/mina/browser.sh verify {0}
         run: python scripts/verify_share_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -205,13 +221,12 @@ jobs:
         run: python .github/mina/risk.py --base "$BASE_SHA"
       - if: steps.risk.outputs.level == '4'
         run: python .github/mina/test_risk.py
-      - run: python -m pip install Pillow
+      - run: python -m pip install Pillow==13.0.0
       - if: steps.risk.outputs.level == '4'
         run: python .github/mina/test_social.py
       - if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
-        run: |
-          python -m pip install playwright==1.62.0
-          python -m playwright install --with-deps chromium webkit
+        name: Prepare pinned Playwright 1.62.0 on Ubuntu 24.04
+        run: bash .github/mina/prepare-browser.sh
       - name: Verify live catalog and independently build original sources
         id: independent
         env:
@@ -222,6 +237,7 @@ jobs:
         run: python .github/mina/release.py guard
       - name: Check interactive player and consent on both engines
         if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        shell: bash .github/mina/browser.sh verify {0}
         run: |
           python scripts/verify_mina_browser.py
           python scripts/verify_tonearm_browser.py

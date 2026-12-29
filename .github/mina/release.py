@@ -114,20 +114,68 @@ if sys.argv[1]=='guard':
         assert read(base,p)==read('HEAD',p),p
     prior=tmp/'previous-release'
     subprocess.run(['git','worktree','add','--detach',str(prior),base],check=True)
-    def run(cmd,cwd):subprocess.run(cmd,cwd=cwd,check=True,timeout=2100)
+    def run(cmd,cwd):
+        if cmd[:2]==['python','scripts/render_social_cards.py'] and os.getenv('GITHUB_ACTIONS')=='true':
+            cmd=['bash','.github/mina/browser.sh','render',*cmd]
+        subprocess.run(cmd,cwd=cwd,check=True,timeout=2100)
     commands=cfg['build_commands']
     run(commands[0],prior)
     previous=prior/'dist'
     import social
     prior_cards=social.baseline(previous)
     live(probes(previous,False),3)
-    for cmd in (commands if level==4 else commands[:1]):run(cmd,Path.cwd())
+    changed={p for p in subprocess.check_output(['git','diff','--name-only','-z',base,'HEAD']).split(b'\0') if p}
+    inputs={p for p in changed if not p.startswith(b'.github/')}
+    renderer_only=inputs=={b'scripts/render_social_cards.py'}
+    if renderer_only:
+        assert level==4
+        import re
+        from datetime import datetime
+        def footer(root):
+            return re.findall(r'<p class="site-updated">最終更新：<time datetime="([^"]+)">([^<]+)</time></p>',
+                              (root/'404.html').read_text())
+        [(stamp,label)]=footer(previous)
+        prior_digest=prior_cards[0]['404.html']['sha256']
+        qa=Path('qa')
+        qa.mkdir(exist_ok=True)
+        for name in ('404-sample.sha','404-full.sha','previous-404.json'):
+            assert not (qa/name).exists()
+        for cmd in commands:
+            run(cmd,Path.cwd())
+            if cmd==commands[0]:
+                [(new_stamp,new_label)]=footer(Path('dist'))
+                assert datetime.fromisoformat(new_stamp)>=datetime.fromisoformat(stamp)
+                (qa/'previous-404.json').write_text(json.dumps(dict(
+                    label=label,new_datetime=new_stamp,sha256=prior_digest)))
+        for name in ('404-sample.sha','404-full.sha'):
+            assert (qa/name).read_text()==prior_digest
+    else:
+        for cmd in (commands if level==4 else commands[:1]):run(cmd,Path.cwd())
     draft=social.index(json.loads(Path('dist/social-card-manifest.json').read_bytes()))
     assert prior_cards[0].keys()<=draft.keys(), 'Missing successor page'
     # The native build renders and enforces every immutable URL at every level.
     # At L4 also independently render, bind and compare every final byte.
     if level==4:
         current_cards=social.finalize(Path('dist'),prior_cards)
+        # A CI-only change must preserve the live byte-to-URL mapping, including archived PNGs.
+        if not inputs or renderer_only:
+            final=social.index(json.loads(Path('dist/social-card-report.json').read_bytes()))
+            old=prior_cards[0]
+            assert final.keys()==old.keys()
+            names={p for p,r in final.items() if r['image']!=old[p]['image']}
+            expected=set()
+            if renderer_only and new_label!=label:
+                # The 404 footer is inside the frame. Both old-date replays
+                # matched the deployed PNG and both new captures matched each other.
+                expected={'404.html'}
+            assert names==expected, sorted(names)
+            kept=dict(prior_cards[1])
+            for page in names:
+                row=final[page]
+                assert row['image']=='social/404-'+row['sha256'][:16]+'.png'
+                kept[row['image']]=row['sha256']
+            assert json.loads(Path('dist/social-versions.json').read_bytes())['images']==kept
+            print('OGP pages and immutable URLs verified',len(final),len(current_cards),sorted(names))
         for card in prior_cards[0].values():
             assert card['image'] in current_cards,card['image']
         run(['python','scripts/verify_metadata.py'],Path.cwd())

@@ -57,7 +57,7 @@ async def render():
     sample = '--sample' in sys.argv
     # Exercise the same first navigations in each fresh browser. Do not let the
     # full run and the review run differ in the order their font cache warms up.
-    selected = {'index.html','tracks.html','features/essentials.html','my-spin.html','about.html','tracks/001-a-01.html','tracks/cd-10-d1-15.html','volumes/001.html','all-tracks.html'}
+    selected = {'404.html','index.html','tracks.html','features/essentials.html','my-spin.html','about.html','tracks/001-a-01.html','tracks/cd-10-d1-15.html','volumes/001.html','all-tracks.html'}
     review = [c for c in cards if c['page'] in selected]
     assert len(review) == len(selected)
     cards = review if sample else review + [c for c in cards if c['page'] not in selected]
@@ -155,6 +155,32 @@ async def render():
                         return kind;
                     }''')
                     await page.add_style_tag(content='.pc-player{visibility:hidden!important}')
+                    if card['page'] in {'about.html','404.html'}:
+                        # Probe the actual glyphs and weights used by the opening,
+                        # including Noto's separate unicode-range subsets.
+                        fonts = await asyncio.wait_for(page.evaluate('''async () => {
+                            const root = document.body;
+                            const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                            const groups = new Map();
+                            while (nodes.nextNode()) {
+                                const t = nodes.currentNode;
+                                const s = getComputedStyle(t.parentElement);
+                                if (!t.data.trim() || s.visibility !== 'visible' ||
+                                    !t.parentElement.getClientRects().length) continue;
+                                const font = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(' ');
+                                groups.set(font, (groups.get(font) || '') + t.data);
+                            }
+                            const status = await Promise.all([...groups].map(async ([font, text]) => {
+                                const loaded = await document.fonts.load(font, text);
+                                return {font, faces: loaded.length, ok: document.fonts.check(font, text)
+                                    && loaded.every(f => f.status === 'loaded')};
+                            }));
+                            await document.fonts.ready;
+                            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                            return status;
+                        }'''), timeout=30)
+                        print('Visible fonts', card['page'], fonts, flush=True)
+                        assert fonts and all(f['ok'] for f in fonts) and any(f['faces'] for f in fonts)
                     main = await page.locator('main').bounding_box()
                     title = await page.locator('main h1').bounding_box()
                     assert main and title, card['page']
@@ -208,6 +234,23 @@ async def render():
                         print('Stable PNG',card['page'],hashlib.sha256(data).hexdigest(),flush=True)
                     else:
                         await page.screenshot(path=str(image), clip=clip, animations='disabled')
+                    # Additional negative control, after writing the actual new PNG.
+                    # A renderer-only revision changes the visible source timestamp.
+                    # Repaint just that text with the old value, then restore it.
+                    proof = ROOT / 'qa/previous-404.json'
+                    if card['page'] == '404.html' and proof.is_file():
+                        old = json.loads(proof.read_text())
+                        stamp = page.locator('footer .site-updated time')
+                        current = await stamp.text_content()
+                        assert current and await stamp.get_attribute('datetime') == old['new_datetime']
+                        await stamp.evaluate('(el, s) => { el.textContent = s }', old['label'])
+                        replay = await stable_capture(capture, '404 comparison')
+                        assert hashlib.sha256(replay).hexdigest() == old['sha256'], 'Non-date 404 change'
+                        await stamp.evaluate('(el, s) => { el.textContent = s }', current)
+                        assert await stable_capture(capture, '404 restored') == data, 'Unstable new 404'
+                        (ROOT / 'qa' / ('404-sample.sha' if sample else '404-full.sha')).write_text(
+                            hashlib.sha256(replay).hexdigest())
+                        print('404 timestamp-only replay verified', old['sha256'], flush=True)
                     styles = await page.locator('main h1').evaluate('''e => {
                       const s=getComputedStyle(e), b=getComputedStyle(document.body);
                       return {fontFamily:s.fontFamily,fontSize:s.fontSize,fontStyle:s.fontStyle,
@@ -222,8 +265,16 @@ async def render():
                 await page.close()
             # Three pages share one browser and cached font responses. Keep CPU
             # and memory bounded while avoiding a serial full-catalog render.
-            workers = min(3, len(cards))
-            await asyncio.gather(*(worker(cards[i::workers]) for i in range(workers)))
+            # Render both Japanese headings without competing page navigations.
+            # Use the same fresh-tab order in the sample and the full run.
+            for name in ('about.html','404.html'):
+                intro = [c for c in cards if c['page'] == name]
+                assert len(intro) == 1
+                await worker(intro)
+            rest = [c for c in cards if c['page'] not in {'about.html','404.html'}]
+            workers = min(3, len(rest))
+            await asyncio.gather(*(worker(rest[i::workers]) for i in range(workers)))
+            assert sorted(c['page'] for c in results) == sorted(c['page'] for c in cards)
             await context.close()
             await browser.close()
     finally:
