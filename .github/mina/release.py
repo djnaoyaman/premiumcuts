@@ -133,7 +133,7 @@ if sys.argv[1]=='guard':
         current_cards=social.finalize(Path('dist'),prior_cards)
         # A CI-only change must preserve the live byte-to-URL mapping, including archived PNGs.
         changed=subprocess.check_output(['git','diff','--name-only','-z',base,'HEAD']).split(b'\0')
-        if all(p.startswith(b'.github/') for p in changed if p):
+        if all(p.startswith(b'.github/') or p == b'scripts/render_social_cards.py' for p in changed if p):
             assert json.loads(Path('dist/social-versions.json').read_bytes())['images']==prior_cards[1]
             final=social.index(json.loads(Path('dist/social-card-report.json').read_bytes()))
             assert {p:r['image'] for p,r in final.items()}=={p:r['image'] for p,r in prior_cards[0].items()}

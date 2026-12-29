@@ -155,6 +155,32 @@ async def render():
                         return kind;
                     }''')
                     await page.add_style_tag(content='.pc-player{visibility:hidden!important}')
+                    if card['page'] == 'about.html':
+                        # Probe the actual glyphs and weights used by the opening,
+                        # including Noto's separate unicode-range subsets.
+                        fonts = await asyncio.wait_for(page.evaluate('''async () => {
+                            const root = document.querySelector('main');
+                            const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                            const groups = new Map();
+                            while (nodes.nextNode()) {
+                                const t = nodes.currentNode;
+                                const s = getComputedStyle(t.parentElement);
+                                if (!t.data.trim() || s.visibility !== 'visible' ||
+                                    !t.parentElement.getClientRects().length) continue;
+                                const font = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(' ');
+                                groups.set(font, (groups.get(font) || '') + t.data);
+                            }
+                            const status = await Promise.all([...groups].map(async ([font, text]) => {
+                                const loaded = await document.fonts.load(font, text);
+                                return {font, faces: loaded.length, ok: document.fonts.check(font, text)
+                                    && loaded.every(f => f.status === 'loaded')};
+                            }));
+                            await document.fonts.ready;
+                            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                            return status;
+                        }'''), timeout=30)
+                        print('About visible fonts', fonts, flush=True)
+                        assert fonts and all(f['ok'] for f in fonts) and any(f['faces'] for f in fonts)
                     main = await page.locator('main').bounding_box()
                     title = await page.locator('main h1').bounding_box()
                     assert main and title, card['page']
@@ -222,8 +248,15 @@ async def render():
                 await page.close()
             # Three pages share one browser and cached font responses. Keep CPU
             # and memory bounded while avoiding a serial full-catalog render.
-            workers = min(3, len(cards))
-            await asyncio.gather(*(worker(cards[i::workers]) for i in range(workers)))
+            # Start About in its own fresh tab, with no other tab navigating
+            # or loading fonts. Repeat this exact sequence for sample and full.
+            intro = [c for c in cards if c['page'] == 'about.html']
+            rest = [c for c in cards if c['page'] != 'about.html']
+            assert len(intro) == 1
+            await worker(intro)
+            workers = min(3, len(rest))
+            await asyncio.gather(*(worker(rest[i::workers]) for i in range(workers)))
+            assert sorted(c['page'] for c in results) == sorted(c['page'] for c in cards)
             await context.close()
             await browser.close()
     finally:
