@@ -10,7 +10,16 @@
       "https://music.apple.com/jp/playlist/numero-group-dinner-party/pl.f84b2e1ac5dd472db164aa55a78caf60",
       "https://fromthestacks.bandcamp.com/track/focus"
     ],
-    "youtube_verified_at": "2026-12-28T18:39:00+09:00"
+    "youtube_verified_at": "2026-12-28T18:39:00+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 120,
+      "actual_media_played": false
+    }
   },
   "cd-02-d1-18": {
     "url": "https://www.youtube.com/watch?v=arKBuRM3zHM",
@@ -23,7 +32,16 @@
       "https://nyny.bandcamp.com/album/i-wanna-be-like-you-3-track-ep",
       "https://nyny.bandcamp.com/track/i-wanna-be-like-you"
     ],
-    "youtube_verified_at": "2026-12-28T18:39:00+09:00"
+    "youtube_verified_at": "2026-12-28T18:39:00+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 205,
+      "actual_media_played": false
+    }
   },
   "cd-12-d1-08": {
     "url": "https://sp-m.mu-mo.net/music/2355947/",
@@ -48,7 +66,16 @@
       "https://s.awa.fm/album/21c67a1147303abe6097",
       "https://s.awa.fm/track/db987e90353ccc73f542"
     ],
-    "youtube_verified_at": "2026-12-28T18:39:00+09:00"
+    "youtube_verified_at": "2026-12-28T18:39:00+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 315,
+      "actual_media_played": false
+    }
   },
   "cd-03-d1-04": {
     "url": "https://www.youtube.com/watch?v=MDwGwzdLZsw",
@@ -62,7 +89,16 @@
       "https://www.sophydepuertorico.com/discograf%C3%ADa",
       "https://sp-m.mu-mo.net/music/4872991/"
     ],
-    "youtube_verified_at": "2026-12-28T18:39:00+09:00"
+    "youtube_verified_at": "2026-12-28T18:39:00+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 148,
+      "actual_media_played": false
+    }
   },
   "cd-09-d1-01": {
     "url": "https://www.youtube.com/watch?v=ERDcyCpmKQU",
@@ -77,7 +113,16 @@
       "https://www.sonymusic.co.jp/artist/CompilationInt/discography/buy/SICP-31221",
       "https://sp-m.mu-mo.net/music/5479976/"
     ],
-    "youtube_verified_at": "2026-12-28T18:39:00+09:00"
+    "youtube_verified_at": "2026-12-28T18:39:00+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 134,
+      "actual_media_played": false
+    }
   },
   "cd-03-d1-10": {
     "url": "https://www.youtube.com/watch?v=n-mMKmdb6ik",
@@ -90,7 +135,16 @@
       "https://music.apple.com/ng/song/telephone-girl-remastered/945356545",
       "https://www.forcedexposure.com/Catalog/assagai-assagai-cd/PT.8027CD.html"
     ],
-    "youtube_verified_at": "2026-12-29T08:01:03+09:00"
+    "youtube_verified_at": "2026-12-29T08:01:03+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 215,
+      "actual_media_played": false
+    }
   },
   "cd-12-d1-21": {
     "url": "https://www.youtube.com/watch?v=hGdIsfqMTLI",
@@ -102,6 +156,15 @@
       "https://hiptankrecords.com/?pid=172842595",
       "https://sonicwax.io/products/philly-devotions-were-gonna-make-it-the-complete-recordings-lp-album-ltd-red-mint-m"
     ],
-    "youtube_verified_at": "2026-12-29T08:01:03+09:00"
+    "youtube_verified_at": "2026-12-29T08:01:03+09:00",
+    "youtube_embed_metadata": {
+      "verified_at": "2026-12-29T12:18:08+09:00",
+      "oembed_http": 200,
+      "playability": "OK",
+      "playable_in_embed": true,
+      "available_in_japan": true,
+      "duration_seconds": 159,
+      "actual_media_played": false
+    }
   }
 }

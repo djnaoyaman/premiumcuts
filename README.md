@@ -75,6 +75,8 @@ The Remix category is an explicit selection in features.json, separate from Esse
 
 Explicit catalog audio sources take priority over reference-only links and are included in normal work and all-track queues. The ten recordings supplied in this editing session are pinned by track ID and YouTube ID in the player regression checks. Core navigation, source-backed track pages and the persistent YouTube player follow SUBURBIA CLASSICA and CRATE DIGGIN; About links to both related sites.
 
+公式音源の追加は `audio_sources.json` と `audio_updates.json` に登録し、既存PLAYERの「この曲を聴く」操作を利用する。`official_listening.json` は公式の録音版・尺・地域・埋め込み許可の確認台帳であり、外部リンクだけの新しい視聴UIにはしない。公式提供元の埋め込み可能なYouTube IDのみ登録し、確認できない曲は未登録のままにする。音声ファイルを取得せず、再生は利用者が公式YouTubeプレーヤーで行う。
+
 ## Songs starting point
 Songs starts at one randomly selected available recording; the queue and visible catalog remain in published order. Following tracks play sequentially from that point. Initial loading, an idle transition into Songs, and an explicit Songs play-all action select a starting point without shuffling. Browsing while audio is playing never interrupts it; explicitly selected tracks and pause/resume retain the selection. Essentials, My-Spin and volume playback retain their existing behavior. Automatic playback stops at the list end; manual next/previous retain their existing wrap behavior.
 
