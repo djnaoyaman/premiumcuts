@@ -114,7 +114,10 @@ if sys.argv[1]=='guard':
         assert read(base,p)==read('HEAD',p),p
     prior=tmp/'previous-release'
     subprocess.run(['git','worktree','add','--detach',str(prior),base],check=True)
-    def run(cmd,cwd):subprocess.run(cmd,cwd=cwd,check=True,timeout=2100)
+    def run(cmd,cwd):
+        if cmd[:2]==['python','scripts/render_social_cards.py'] and os.getenv('GITHUB_ACTIONS')=='true':
+            cmd=['bash','.github/mina/browser.sh','render',*cmd]
+        subprocess.run(cmd,cwd=cwd,check=True,timeout=2100)
     commands=cfg['build_commands']
     run(commands[0],prior)
     previous=prior/'dist'
@@ -128,6 +131,13 @@ if sys.argv[1]=='guard':
     # At L4 also independently render, bind and compare every final byte.
     if level==4:
         current_cards=social.finalize(Path('dist'),prior_cards)
+        # A CI-only change must preserve the live byte-to-URL mapping, including archived PNGs.
+        changed=subprocess.check_output(['git','diff','--name-only','-z',base,'HEAD']).split(b'\0')
+        if all(p.startswith(b'.github/') for p in changed if p):
+            assert json.loads(Path('dist/social-versions.json').read_bytes())['images']==prior_cards[1]
+            final=social.index(json.loads(Path('dist/social-card-report.json').read_bytes()))
+            assert {p:r['image'] for p,r in final.items()}=={p:r['image'] for p,r in prior_cards[0].items()}
+            print('CI-only change: unchanged OGP pages and immutable URLs',len(final),len(current_cards))
         for card in prior_cards[0].values():
             assert card['image'] in current_cards,card['image']
         run(['python','scripts/verify_metadata.py'],Path.cwd())
