@@ -5,6 +5,7 @@ from urllib.request import Request,urlopen
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from risk import Page,tree,read
+from analytics_transition import authorize,check_output,selftest
 cfg=json.loads(Path(__file__).with_name('publication.json').read_text())
 site=cfg['site_url']
 tmp=Path(os.environ['RUNNER_TEMP'])
@@ -43,7 +44,7 @@ def live(samples,retries):
 def retain(old,new):
     lost=old.keys()-new.keys()
     if lost:raise ValueError('Lost files: '+str(sorted(lost)[:10]))
-def compare(prev,dist,level):
+def compare(prev,dist,level,transition=None):
     a,b=snapshot(prev),snapshot(dist)
     retain(a,b)
     def urls(root):
@@ -51,8 +52,7 @@ def compare(prev,dist,level):
         assert entries and len(set(entries))==len(entries)
         return set(entries)
     assert urls(prev)<=urls(dist)
-    for p in ('robots.txt','analytics.js','analytics-privacy.js'):
-        assert a[p]==b[p],p
+    check_output(a,b,transition)
     from collections import Counter
     from risk import broken_css,local
     from urllib.parse import urljoin,urlsplit,unquote
@@ -110,8 +110,11 @@ if sys.argv[1]=='guard':
     level=int(os.environ['LEVEL'])
     assert 1<=level<=4
     retain(tree(base),tree('HEAD'))
-    for p in ('src/analytics.js','src/analytics-privacy.js'):
-        assert read(base,p)==read('HEAD',p),p
+    selftest()
+    assert read(base,'src/analytics.js')==read('HEAD','src/analytics.js'),'src/analytics.js'
+    transition=None
+    if read(base,'src/analytics-privacy.js')!=read('HEAD','src/analytics-privacy.js'):
+        transition=authorize(base,level)
     prior=tmp/'previous-release'
     subprocess.run(['git','worktree','add','--detach',str(prior),base],check=True)
     def run(cmd,cwd):
@@ -127,7 +130,7 @@ if sys.argv[1]=='guard':
     changed={p for p in subprocess.check_output(['git','diff','--name-only','-z',base,'HEAD']).split(b'\0') if p}
     inputs={p for p in changed if not p.startswith(b'.github/')}
     renderer_only=inputs=={b'scripts/render_social_cards.py'}
-    if renderer_only:
+    if renderer_only or transition is not None:
         assert level==4
         import re
         from datetime import datetime
@@ -158,13 +161,13 @@ if sys.argv[1]=='guard':
     if level==4:
         current_cards=social.finalize(Path('dist'),prior_cards)
         # A CI-only change must preserve the live byte-to-URL mapping, including archived PNGs.
-        if not inputs or renderer_only:
+        if not inputs or renderer_only or transition is not None:
             final=social.index(json.loads(Path('dist/social-card-report.json').read_bytes()))
             old=prior_cards[0]
             assert final.keys()==old.keys()
             names={p for p,r in final.items() if r['image']!=old[p]['image']}
             expected=set()
-            if renderer_only and new_label!=label:
+            if (renderer_only or transition is not None) and new_label!=label:
                 # The 404 footer is inside the frame. Both old-date replays
                 # matched the deployed PNG and both new captures matched each other.
                 expected={'404.html'}
@@ -181,7 +184,7 @@ if sys.argv[1]=='guard':
         run(['python','scripts/verify_metadata.py'],Path.cwd())
     else:
         run(['python','scripts/verify_metadata.py','--structure-only'],Path.cwd())
-    compare(previous,Path('dist'),level)
+    compare(previous,Path('dist'),level,transition)
     if level>=2:
         from PIL import Image
         for path in json.loads((tmp/'mina-risk.json').read_text())['images']:
